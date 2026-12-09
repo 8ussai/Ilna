@@ -16,13 +16,15 @@ export function Landing({ notice, onAuthenticated }: LandingProps) {
   const { t } = useTranslation()
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
+    <div className="landing-glow flex min-h-screen flex-col">
+      <div className="ink border-b border-line">
+        <Header />
+      </div>
       <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-10 px-5 py-8 sm:px-8 lg:grid-cols-2 lg:gap-16">
         <Intro />
         <div className="mx-auto w-full max-w-md lg:max-w-none">
           {notice && (
-            <p role="status" className="mb-4 rounded-xl border border-line bg-card px-4 py-3 text-sm">
+            <p role="status" className="mb-4 rounded-xl border border-line border-s-4 border-s-accent bg-card px-4 py-3 text-sm shadow-soft">
               {t(`notices.${notice}`)}
             </p>
           )}

@@ -69,7 +69,7 @@ export function AdminReports({ catalog, onChanged }: { catalog: Catalog | null; 
       <p className="text-sm text-muted">{t('admin.reports.intro')}</p>
 
       {notice && (
-        <p role="status" className="rounded-xl border border-line bg-card px-4 py-3 text-sm">
+        <p role="status" className="rounded-xl border border-line bg-card shadow-soft px-4 py-3 text-sm">
           {notice}
         </p>
       )}

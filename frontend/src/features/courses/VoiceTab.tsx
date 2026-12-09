@@ -143,7 +143,7 @@ function RecordingCard({
   }
 
   return (
-    <li className="overflow-hidden rounded-2xl border border-line bg-card">
+    <li className="overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
         <button
           type="button"

@@ -67,7 +67,7 @@ export function Settings({ page, me, catalog, onNavigate, onPasswordChanged, onO
     return (
       <>
         <h1 className="font-serif text-3xl font-semibold">{t('settings.title')}</h1>
-        <ul className="mt-6 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+        <ul className="mt-6 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-soft">
           {row('account', <UserAvatar username={me.username} size={40} />)}
           {row(
             'activity',
@@ -164,7 +164,7 @@ function AppearancePage({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => vo
       <h1 className="mt-3 font-serif text-3xl font-semibold">{t('settings.appearance.title')}</h1>
       <p className="mt-1 text-sm text-muted">{t('settings.appearance.description')}</p>
 
-      <section className="mt-6 rounded-xl border border-line bg-card p-5">
+      <section className="mt-6 rounded-xl border border-line bg-card shadow-soft p-5">
         <h2 id="accent-presets" className="font-medium">
           {t('settings.appearance.presets')}
         </h2>
@@ -190,7 +190,7 @@ function AppearancePage({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => vo
                   }`}
                 >
                   {selected && (
-                    <svg viewBox="0 0 24 24" className="size-5 text-white [[data-theme=dark]_&]:text-[#141413]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" className="size-5 text-white [[data-theme=dark]_&]:text-[#1e1e1c]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M5 12l5 5 9-10" />
                     </svg>
                   )}
@@ -202,7 +202,7 @@ function AppearancePage({ me, onMeChange }: { me: Me; onMeChange: (me: Me) => vo
         </div>
       </section>
 
-      <section className="mt-6 rounded-xl border border-line bg-card p-5">
+      <section className="mt-6 rounded-xl border border-line bg-card shadow-soft p-5">
         <h2 className="flex items-center gap-2 font-medium">
           {t('settings.appearance.custom')}
           <PremiumCrown />
@@ -319,7 +319,7 @@ function StoragePage() {
     <>
       <h1 className="mt-3 font-serif text-3xl font-semibold">{t('settings.storage.title')}</h1>
       <p className="mt-1 text-sm text-muted">{t('settings.storage.description')}</p>
-      <section className="mt-6 rounded-xl border border-line bg-card p-5">{content}</section>
+      <section className="mt-6 rounded-xl border border-line bg-card shadow-soft p-5">{content}</section>
     </>
   )
 }
@@ -415,7 +415,7 @@ function AccountPage({ me, catalog, onPasswordChanged }: { me: Me; catalog: Cata
       <h1 className="mt-3 font-serif text-3xl font-semibold">{t('settings.account.title')}</h1>
       <p className="mt-1 text-sm text-muted">{t('settings.account.readOnly')}</p>
 
-      <section className="mt-6 overflow-hidden rounded-xl border border-line bg-card">
+      <section className="mt-6 overflow-hidden rounded-xl border border-line bg-card shadow-soft">
         <div className="flex items-center gap-4 border-b border-line px-5 py-4">
           <UserAvatar username={me.username} size={56} />
           <div className="min-w-0">
@@ -435,7 +435,7 @@ function AccountPage({ me, catalog, onPasswordChanged }: { me: Me; catalog: Cata
         </dl>
       </section>
 
-      <section aria-labelledby="password-title" className="mt-8 rounded-xl border border-line bg-card p-5">
+      <section aria-labelledby="password-title" className="mt-8 rounded-xl border border-line bg-card shadow-soft p-5">
         <h2 id="password-title" className="mb-4 font-serif text-xl font-semibold">
           {t('settings.password.title')}
         </h2>

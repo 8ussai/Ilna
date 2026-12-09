@@ -197,7 +197,7 @@ export function CoursePage({ courseId, section, studyItemId, onSectionChange, on
     <div className="space-y-5 pb-24 sm:pb-0">
       {back}
 
-      <header className="overflow-hidden rounded-2xl border border-line bg-card">
+      <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
         <div aria-hidden="true" className={`h-2 ${courseColorClass(course.color)}`} />
         {/* on phones the buttons go under the title, so they don't squeeze it into broken words */}
         <div className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:gap-4">

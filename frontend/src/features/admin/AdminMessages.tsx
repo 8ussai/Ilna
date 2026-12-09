@@ -223,7 +223,7 @@ function UserPicker({ user, onPick }: { user: AdminUser | null; onPick: (user: A
 
   if (user) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card shadow-soft px-4 py-3">
         <span className="font-medium">
           {user.first_name} {user.last_name}
         </span>
@@ -246,7 +246,7 @@ function UserPicker({ user, onPick }: { user: AdminUser | null; onPick: (user: A
         autoComplete="off"
       />
       {query.trim() && results.length > 0 && (
-        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+        <ul className="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-soft">
           {results.map((found) => (
             <li key={found.id}>
               <button type="button" onClick={() => onPick(found)} className="flex w-full items-center gap-2 px-4 py-2.5 text-start hover:bg-surface">

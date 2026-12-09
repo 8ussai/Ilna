@@ -67,7 +67,7 @@ export function AdminLog() {
         (items.length === 0 ? (
           <p className="py-10 text-center text-muted">{t('admin.log.none')}</p>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-soft">
             {items.map((entry) => (
               <li key={entry.id}>
                 <LogRow entry={entry} label={label(entry.action)} />

@@ -28,7 +28,7 @@ function PreviewCard({ course, children, showOwner = true }: { course: CoursePre
   ].filter((_, i) => [course.documents_count, course.audio_count, course.links_count][i] > 0)
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-card">
+    <article className="overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
       <div aria-hidden="true" className={`h-1.5 ${courseColorClass(course.color)}`} />
       <div className="flex flex-wrap items-center gap-3 p-4">
         <div className="min-w-0 flex-1 basis-56">

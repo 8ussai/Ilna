@@ -183,7 +183,7 @@ export function QuizBody({ courseId, item, content, language, onAttempted }: Qui
       <ol className="space-y-5">
         {content.questions.map((question, i) => (
           <li key={i}>
-            <fieldset className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+            <fieldset className="rounded-2xl border border-line bg-card shadow-soft p-4 sm:p-5">
               <legend className="contents">
                 <span className="block text-xs font-semibold text-muted">{t('courses.study.quiz.questionOf', { n: i + 1, total })}</span>
                 <span className="mt-1 block text-lg font-medium">
@@ -273,7 +273,7 @@ function Review({
 
   return (
     <div lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} className="space-y-6">
-      <section aria-labelledby={`mark-${attempt.id}`} className="rounded-2xl border border-line bg-card p-5">
+      <section aria-labelledby={`mark-${attempt.id}`} className="rounded-2xl border border-line bg-card shadow-soft p-5">
         <h2 id={`mark-${attempt.id}`} ref={markRef} tabIndex={-1} className="text-sm font-semibold text-muted focus:outline-none">
           {latest ? t('courses.study.quiz.mark') : t('courses.study.quiz.pastMark', { date: formatDateTime(parseServerDate(attempt.created_at), language) })}
         </h2>
@@ -303,7 +303,7 @@ function Review({
           if (!result || (onlyMistakes && result.is_correct)) return null
           const explanation = result.explanation[language] ?? Object.values(result.explanation)[0]
           return (
-            <li key={i} className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+            <li key={i} className="rounded-2xl border border-line bg-card shadow-soft p-4 sm:p-5">
               <p className="flex items-center gap-2 text-xs font-semibold">
                 <span className="text-muted">{t('courses.study.quiz.questionOf', { n: i + 1, total: attempt.total })}</span>
                 <span className={result.is_correct ? 'text-success' : 'text-danger'}>
@@ -355,7 +355,7 @@ function Review({
           <h2 id={`attempts-${attempt.id}`} className="font-serif text-xl font-semibold">
             {t('courses.study.quiz.attempts')}
           </h2>
-          <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
+          <ul className="divide-y divide-line rounded-2xl border border-line bg-card shadow-soft">
             {attempts.map((a, i) => (
               <li key={a.id}>
                 <button

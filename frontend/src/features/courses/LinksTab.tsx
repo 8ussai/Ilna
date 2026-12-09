@@ -30,7 +30,7 @@ export function LinksTab({ courseId, links, onAdded, onChanged, onDeleted }: Lin
       {links.length === 0 ? (
         <p className="py-8 text-center text-muted">{t('courses.links.empty')}</p>
       ) : (
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-card shadow-soft">
           {links.map((link) => (
             <LinkRow key={link.id} courseId={courseId} link={link} onChanged={onChanged} onDeleted={() => onDeleted(link.id)} />
           ))}
@@ -38,7 +38,7 @@ export function LinksTab({ courseId, links, onAdded, onChanged, onDeleted }: Lin
       )}
 
       {canEdit && (
-        <section aria-labelledby="add-link-title" className="rounded-2xl border border-line bg-card p-4">
+        <section aria-labelledby="add-link-title" className="rounded-2xl border border-line bg-card shadow-soft p-4">
           <h3 id="add-link-title" className="mb-3 font-semibold">
             {t('courses.links.addTitle')}
           </h3>

@@ -49,7 +49,7 @@ export function MaterialsTab({ courseId, materials, onAdded, onChanged, onDelete
       {materials.length === 0 && uploads.length === 0 ? (
         <p className="py-8 text-center text-muted">{t('courses.materials.empty')}</p>
       ) : (
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-card shadow-soft">
           {materials.map((material) => (
             <MaterialRow
               key={material.id}
@@ -212,7 +212,7 @@ function PdfViewer({ courseId, material, onClose }: { courseId: number; material
   }, [material.id])
 
   return (
-    <section aria-labelledby="pdf-viewer-title" className="overflow-hidden rounded-2xl border border-line bg-card">
+    <section aria-labelledby="pdf-viewer-title" className="overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
       <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
         <h3 id="pdf-viewer-title" ref={headingRef} tabIndex={-1} dir="auto" className="min-w-0 flex-1 truncate font-medium focus:outline-none">
           {material.file_name}

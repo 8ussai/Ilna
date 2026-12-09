@@ -60,7 +60,7 @@ export function ContactPage({ email }: { email: string }) {
       <h1 className="font-serif text-3xl font-semibold">{t('settings.contact.title')}</h1>
       <p className="mt-1 text-sm text-muted">{t('settings.contact.description', { email })}</p>
 
-      <section className="mt-6 rounded-xl border border-line bg-card p-5">
+      <section className="mt-6 rounded-xl border border-line bg-card shadow-soft p-5">
         {sent ? (
           <div role="status" className="text-center">
             <p className="text-lg font-semibold">{t('settings.contact.sentTitle')}</p>

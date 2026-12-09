@@ -131,7 +131,7 @@ export function Composer({
 
   return (
     <>
-      <form onSubmit={submit} className="rounded-2xl border border-line bg-card p-4">
+      <form onSubmit={submit} className="rounded-2xl border border-line bg-card shadow-soft p-4">
         <label htmlFor={id} className="sr-only">
           {label}
         </label>

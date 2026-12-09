@@ -138,7 +138,7 @@ export function CoursesPage({ onOpenCourse }: { onOpenCourse: (courseId: number)
       {status === 'loading' && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label={t('feed.loading')}>
           {[0, 1, 2].map((i) => (
-            <div key={i} aria-hidden="true" className="h-44 animate-pulse overflow-hidden rounded-2xl border border-line bg-card">
+            <div key={i} aria-hidden="true" className="h-44 animate-pulse overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
               <div className="h-2 bg-surface" />
               <div className="space-y-3 p-5">
                 <div className="h-5 w-2/3 rounded bg-surface" />

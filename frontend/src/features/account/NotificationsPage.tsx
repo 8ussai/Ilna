@@ -148,7 +148,7 @@ export function NotificationsPage({ onOpenPost, onOpenCourses, onMarkedRead }: N
   } else {
     content = (
       <>
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-soft">
           {items.map((n) => {
             const created = parseServerDate(n.created_at)
             const body = (
