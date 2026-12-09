@@ -93,7 +93,7 @@ export function PostCard({
   const originText = originParts.filter(Boolean).join(' · ')
 
   return (
-    <article className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+    <article className="rounded-2xl border border-line bg-card shadow-soft p-4 sm:p-5">
       <header className="flex items-start gap-3">
         <ProfileLink username={author.username} enabled={hasProfile} tabStop={false} className="shrink-0">
           <AuthorAvatar author={author} size={40} />

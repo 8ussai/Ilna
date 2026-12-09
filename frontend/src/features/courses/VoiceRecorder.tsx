@@ -201,7 +201,7 @@ export function VoiceRecorder({ onRecorded, onCancel }: VoiceRecorderProps) {
   }
 
   return (
-    <section aria-labelledby="recorder-title" className="rounded-2xl border border-line bg-card p-4 sm:p-5">
+    <section aria-labelledby="recorder-title" className="rounded-2xl border border-line bg-card shadow-soft p-4 sm:p-5">
       <h3 id="recorder-title" className="font-semibold">
         {t('courses.voice.recorderTitle')}
       </h3>

@@ -107,13 +107,15 @@ export function AdminApp() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header>
-        {token && (
-          <button type="button" onClick={() => updateToken(null)} className={`${secondaryButtonInline} h-9 px-3 text-sm`}>
-            {t('admin.logout')}
-          </button>
-        )}
-      </Header>
+      <div className="ink border-b border-line">
+        <Header>
+          {token && (
+            <button type="button" onClick={() => updateToken(null)} className={`${secondaryButtonInline} h-9 px-3 text-sm`}>
+              {t('admin.logout')}
+            </button>
+          )}
+        </Header>
+      </div>
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8">
         {token ? (
           <div className="space-y-6">

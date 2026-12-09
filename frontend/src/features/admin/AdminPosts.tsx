@@ -172,7 +172,7 @@ export function AdminPosts({ catalog }: { catalog: Catalog | null }) {
       </label>
 
       {notice && (
-        <p role="status" className="rounded-xl border border-line bg-card px-4 py-3 text-sm">
+        <p role="status" className="rounded-xl border border-line bg-card shadow-soft px-4 py-3 text-sm">
           {notice}
         </p>
       )}
@@ -359,7 +359,7 @@ function PostRow({
   const [open, setOpen] = useState(false)
 
   return (
-    <article className="rounded-2xl border border-line bg-card p-4">
+    <article className="rounded-2xl border border-line bg-card shadow-soft p-4">
       <PostHeader post={post} catalog={catalog} />
       <p dir="auto" className="mt-3 line-clamp-4 whitespace-pre-wrap break-words">
         <LinkifiedText text={post.content} />
@@ -411,7 +411,7 @@ export function PostThread({
   if (status !== 'ready' || !data) return <ThreadStatus status={status} />
   const { post } = data
   return (
-    <article className="rounded-2xl border border-line bg-card p-4">
+    <article className="rounded-2xl border border-line bg-card shadow-soft p-4">
       <PostHeader post={post} catalog={catalog} />
       <p dir="auto" className="mt-3 whitespace-pre-wrap break-words">
         <LinkifiedText text={post.content} />

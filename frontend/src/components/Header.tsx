@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import logo from '../assets/logo.png'
+import { LogoMark } from './Logo'
 import { applyLang } from '../i18n'
 import type { Lang } from '../i18n'
 
@@ -18,7 +18,7 @@ function applyTheme(theme: Theme) {
   }
 }
 
-const langButton = 'h-8 min-w-10 rounded-md px-2 text-sm font-medium'
+const langButton = 'h-8 min-w-10 rounded-full px-2.5 text-sm font-medium transition-colors'
 
 type HeaderProps = {
   // extra controls shown after the language/theme toggles (e.g. the account button)
@@ -26,7 +26,7 @@ type HeaderProps = {
   onLogoClick?: (e: MouseEvent<HTMLAnchorElement>) => void
 }
 
-// the top bar: logo, language and theme switches, and extra controls
+// the top bar: logo, language and theme switches, and extra controls. Callers put it on the ink band (.ink).
 export function Header({ children, onLogoClick }: HeaderProps) {
   const { t, i18n } = useTranslation()
   const [theme, setTheme] = useState<Theme>(
@@ -52,18 +52,18 @@ export function Header({ children, onLogoClick }: HeaderProps) {
   return (
     <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
       <a href="/" onClick={onLogoClick} className="flex items-center gap-2.5">
-        <img src={logo} alt="" className="size-9" />
-        <span className="font-serif text-2xl font-semibold uppercase tracking-wide">Ilna</span>
+        <LogoMark className="size-9" />
+        <span className="font-serif text-2xl font-semibold tracking-wide text-sand">Ilna</span>
       </a>
 
       <div className="flex items-center gap-2">
-        <div role="group" aria-label={t('header.language')} className="flex rounded-lg border border-line p-0.5">
+        <div role="group" aria-label={t('header.language')} className="flex rounded-full border border-line p-0.5">
           <button
             type="button"
             lang="en"
             aria-pressed={lang === 'en'}
             onClick={() => changeLang('en')}
-            className={`${langButton} ${lang === 'en' ? 'bg-surface' : 'text-muted'}`}
+            className={`${langButton} ${lang === 'en' ? 'bg-primary text-primary-fg' : 'text-muted hover:text-fg'}`}
           >
             EN
           </button>
@@ -72,7 +72,7 @@ export function Header({ children, onLogoClick }: HeaderProps) {
             lang="ar"
             aria-pressed={lang === 'ar'}
             onClick={() => changeLang('ar')}
-            className={`${langButton} ${lang === 'ar' ? 'bg-surface' : 'text-muted'}`}
+            className={`${langButton} ${lang === 'ar' ? 'bg-primary text-primary-fg' : 'text-muted hover:text-fg'}`}
           >
             ع
           </button>
@@ -83,7 +83,7 @@ export function Header({ children, onLogoClick }: HeaderProps) {
           onClick={toggleTheme}
           aria-label={themeLabel}
           title={themeLabel}
-          className="grid size-9 place-items-center rounded-lg border border-line text-muted hover:text-fg"
+          className="grid size-9 place-items-center rounded-full border border-line text-muted transition-colors hover:bg-surface hover:text-fg"
         >
           {theme === 'dark' ? (
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">

@@ -108,7 +108,7 @@ export function BlogFeed({
       </h1>
 
       {readOnly ? (
-        <p className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-muted">{t('testAccount.readOnly')}</p>
+        <p className="rounded-xl border border-line bg-card shadow-soft px-4 py-3 text-sm text-muted">{t('testAccount.readOnly')}</p>
       ) : (
         <Composer
           label={t('feed.composerLabel')}

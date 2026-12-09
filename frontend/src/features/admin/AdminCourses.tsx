@@ -164,7 +164,7 @@ function CourseRow({ course, onRemove }: { course: AdminCourse; onRemove: () => 
   ]
 
   return (
-    <article className="rounded-2xl border border-line bg-card p-4">
+    <article className="rounded-2xl border border-line bg-card shadow-soft p-4">
       <div className="flex flex-wrap items-start gap-3">
         <UserAvatar username={course.owner.username} size={36} />
         <div className="min-w-0 flex-1 basis-56">

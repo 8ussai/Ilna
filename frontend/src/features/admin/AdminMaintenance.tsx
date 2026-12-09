@@ -183,13 +183,13 @@ export function AdminMaintenance({ maintenance }: { maintenance: AdminMaintenanc
       </div>
 
       {notice && (
-        <p role="status" className="rounded-xl border border-line bg-card px-4 py-3 text-sm">
+        <p role="status" className="rounded-xl border border-line bg-card shadow-soft px-4 py-3 text-sm">
           {notice}
         </p>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <form onSubmit={onSubmit} noValidate className="space-y-5 rounded-2xl border border-line bg-card p-5">
+        <form onSubmit={onSubmit} noValidate className="space-y-5 rounded-2xl border border-line bg-card shadow-soft p-5">
           <h2 className="font-serif text-xl font-semibold">
             {hasWindow ? t('admin.maintenance.editTitle') : t('admin.maintenance.newTitle')}
           </h2>
@@ -335,7 +335,7 @@ function TestUserEntry({ enabled }: { enabled: boolean }) {
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-line bg-card p-5">
+    <div className="space-y-3 rounded-2xl border border-line bg-card shadow-soft p-5">
       <h2 className="font-serif text-xl font-semibold">{t('admin.maintenance.testTitle')}</h2>
       <p className="text-sm text-muted">{enabled ? t('admin.maintenance.testExplain') : t('admin.maintenance.testOff')}</p>
       {error && (

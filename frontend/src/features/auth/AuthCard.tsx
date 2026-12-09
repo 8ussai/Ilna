@@ -13,11 +13,11 @@ export function AuthCard({ onAuthenticated }: { onAuthenticated: (token: string)
 
   // a tab's look, raised when it's the open one
   const tabClass = (active: boolean) =>
-    `h-10 flex-1 rounded-md text-sm font-medium ${active ? 'bg-card shadow-sm' : 'text-muted hover:text-fg'}`
+    `h-10 flex-1 rounded-full text-sm font-medium transition-colors ${active ? 'bg-primary text-primary-fg shadow-sm' : 'text-muted hover:text-fg'}`
 
   return (
-    <div className="w-full rounded-2xl border border-line bg-surface p-5 sm:p-8">
-      <div role="tablist" className="mb-6 flex rounded-lg bg-bg p-1">
+    <div className="w-full rounded-3xl border border-line bg-card p-5 shadow-lift sm:p-8">
+      <div role="tablist" className="mb-6 flex rounded-full bg-surface p-1">
         {(['login', 'signup'] as const).map((id) => (
           <button
             key={id}

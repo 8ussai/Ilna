@@ -109,8 +109,8 @@ function FeatureCarousel() {
         >
           {features.map((f, i) => (
             <li key={f.key} className="shrink-0 basis-full px-2" aria-hidden={i !== current}>
-              <div className="flex h-full gap-4 rounded-xl bg-surface p-5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-bg text-accent">
+              <div className="flex h-full gap-4 rounded-2xl border border-line bg-card p-5 shadow-soft">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-fg">
                   <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d={f.path} />
                   </svg>
@@ -147,6 +147,11 @@ export function Intro() {
 
   return (
     <section>
+      {/* a short ink-and-blue rule above the headline, the brand's colors in miniature */}
+      <div aria-hidden="true" className="mb-6 flex gap-1.5">
+        <span className="h-1.5 w-10 rounded-full bg-primary" />
+        <span className="h-1.5 w-4 rounded-full bg-brand-blue" />
+      </div>
       <h1 className="font-serif text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
         {t('intro.title')}
       </h1>

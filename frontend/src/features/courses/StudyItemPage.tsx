@@ -379,7 +379,7 @@ function SummaryBody({ itemId, content, language }: { itemId: number; content: S
         <Section id={`summary-${itemId}-terms`} heading={t('courses.study.reader.keyTerms')}>
           <dl className="grid gap-3 sm:grid-cols-2">
             {content.key_terms.map((term, i) => (
-              <div key={i} className="rounded-xl border border-line bg-card p-4">
+              <div key={i} className="rounded-xl border border-line bg-card shadow-soft p-4">
                 <dt className="font-semibold">
                   <MixedText text={term.term} />
                 </dt>

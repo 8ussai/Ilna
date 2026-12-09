@@ -42,7 +42,7 @@ export function CourseCard({ course, onOpen, onUpdate, onDelete, onLeave }: Cour
 
   return (
     // no overflow-hidden here: the ⋯ menu has to reach past the card's edge, so the color bar rounds itself
-    <article className="relative flex flex-col rounded-2xl border border-line bg-card hover:border-muted/50">
+    <article className="relative flex flex-col rounded-2xl border border-line bg-card shadow-soft transition-shadow hover:border-muted/50 hover:shadow-lift">
       <div aria-hidden="true" className={`h-2 shrink-0 rounded-t-[15px] ${courseColorClass(course.color)}`} />
       <a href={coursePath(course.id)} onClick={inAppClick(onOpen)} className="flex flex-1 flex-col p-4 pe-14 sm:p-5 sm:pe-14">
         <div className="flex items-center gap-3">

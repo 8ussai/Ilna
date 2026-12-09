@@ -101,7 +101,7 @@ export function TextNoteEditor({ courseId, note, onSaved, onDeleted, onClose, on
   const nearLimit = draft.content.length > NOTE_CONTENT_MAX * 0.9
 
   return (
-    <div className="rounded-2xl border border-line bg-card">
+    <div className="rounded-2xl border border-line bg-card shadow-soft">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2">
         <button
           type="button"

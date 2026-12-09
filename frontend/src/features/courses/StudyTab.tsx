@@ -164,7 +164,7 @@ function StudyCard({
   const moreSources = item.sources.length - shownSources.length
 
   return (
-    <li className="flex min-w-0 flex-col rounded-2xl border border-line bg-card">
+    <li className="flex min-w-0 flex-col rounded-2xl border border-line bg-card shadow-soft">
       <div className="flex-1 space-y-2 p-4">
         <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted uppercase">
           <KindIcon kind={item.kind} />

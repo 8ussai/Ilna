@@ -83,7 +83,7 @@ export function FriendsPage({ catalog }: { catalog: Catalog | null }) {
           className="h-11 w-full rounded-lg border border-line bg-card px-3 text-fg placeholder:text-muted focus:border-accent focus:outline-none"
         />
         {trimmed && (
-          <div className="mt-3 overflow-hidden rounded-xl border border-line bg-card" aria-live="polite">
+          <div className="mt-3 overflow-hidden rounded-xl border border-line bg-card shadow-soft" aria-live="polite">
             {failed ? (
               <p className="px-4 py-6 text-center text-sm text-muted">{t('friends.searchFailed')}</p>
             ) : !showing ? (
@@ -111,11 +111,11 @@ export function FriendsPage({ catalog }: { catalog: Catalog | null }) {
         {!loaded ? (
           <p className="mt-3 text-muted">{t('feed.loading')}</p>
         ) : list.length === 0 ? (
-          <p className="mt-3 rounded-xl border border-line bg-card px-4 py-6 text-center text-sm text-muted">
+          <p className="mt-3 rounded-xl border border-line bg-card shadow-soft px-4 py-6 text-center text-sm text-muted">
             {readOnly ? t('friends.testAccount') : t('friends.empty')}
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-soft">
             {list.map((profile) => (
               <PersonRow key={profile.id} profile={profile} catalog={catalog} />
             ))}

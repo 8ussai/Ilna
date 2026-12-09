@@ -225,7 +225,7 @@ function NoteCard({
 
   return (
     // min-w-0: the one-line previews mustn't widen the grid column past the screen
-    <li className="flex min-w-0 flex-col rounded-2xl border border-line bg-card hover:border-muted/50">
+    <li className="flex min-w-0 flex-col rounded-2xl border border-line bg-card shadow-soft hover:border-muted/50">
       <button type="button" data-note-id={note.id} onClick={onOpen} className="flex min-h-24 flex-1 flex-col rounded-t-2xl p-4 pb-2 text-start">
         {body}
       </button>

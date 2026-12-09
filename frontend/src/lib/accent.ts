@@ -4,17 +4,18 @@
 type Pair = { accent: string; fg: string }
 type AccentColors = { light: Pair; dark: Pair }
 
-export const DEFAULT_ACCENT = 'orange'
+export const DEFAULT_ACCENT = 'blue'
 
-// light-mode colors carry white text, dark-mode ones near-black, each at 4.5:1 or better;
-// the new presets also read at 4.5:1 or better on every page background (orange, the original, at 4.1 on --surface)
+// light-mode colors carry white text, dark-mode ones near-black, each at 4.5:1 or better,
+// and each reads at 4.5:1 or better on every page background (index.css --bg/--surface/--card).
+// Blue, the default, is the brand's secondary color #2f6bff, darkened/lightened just enough to read as text.
 const ACCENT_PRESETS: Record<string, AccentColors> = {
-  orange: { light: { accent: '#b85536', fg: '#ffffff' }, dark: { accent: '#d97757', fg: '#141413' } },
-  blue: { light: { accent: '#2f63b0', fg: '#ffffff' }, dark: { accent: '#7aa7e6', fg: '#141413' } },
-  green: { light: { accent: '#2e7445', fg: '#ffffff' }, dark: { accent: '#6cbd86', fg: '#141413' } },
-  purple: { light: { accent: '#7448b0', fg: '#ffffff' }, dark: { accent: '#b296e3', fg: '#141413' } },
-  teal: { light: { accent: '#1f7272', fg: '#ffffff' }, dark: { accent: '#5cbdb8', fg: '#141413' } },
-  rose: { light: { accent: '#b33a5f', fg: '#ffffff' }, dark: { accent: '#e88aa5', fg: '#141413' } },
+  blue: { light: { accent: '#2259e6', fg: '#ffffff' }, dark: { accent: '#6e98ff', fg: '#1e1e1c' } },
+  orange: { light: { accent: '#a3472a', fg: '#ffffff' }, dark: { accent: '#d97757', fg: '#1e1e1c' } },
+  green: { light: { accent: '#2a6b40', fg: '#ffffff' }, dark: { accent: '#6cbd86', fg: '#1e1e1c' } },
+  purple: { light: { accent: '#7448b0', fg: '#ffffff' }, dark: { accent: '#b296e3', fg: '#1e1e1c' } },
+  teal: { light: { accent: '#1b6a6a', fg: '#ffffff' }, dark: { accent: '#5cbdb8', fg: '#1e1e1c' } },
+  rose: { light: { accent: '#b33a5f', fg: '#ffffff' }, dark: { accent: '#e88aa5', fg: '#1e1e1c' } },
 }
 
 export const PRESET_NAMES = Object.keys(ACCENT_PRESETS)
@@ -26,10 +27,10 @@ export function isCustomAccent(value: string | null | undefined): value is strin
 
 // the page backgrounds the accent has to read on (index.css --bg/--surface/--card), per theme
 const BACKGROUNDS = {
-  light: ['#faf9f5', '#f0eee6', '#ffffff'],
-  dark: ['#1f1e1d', '#262624', '#2b2a28'],
+  light: ['#f5f1e9', '#ebe4d6', '#fffdf9'],
+  dark: ['#1e1e1c', '#262522', '#2c2b28'],
 }
-const DARK_TEXT = '#141413'
+const DARK_TEXT = '#1e1e1c'
 const MIN_CONTRAST = 4.5
 
 // "#rrggbb" as [r, g, b]
@@ -124,7 +125,7 @@ export function applyAccent(value: string | null | undefined, isPremium: boolean
   setCss(usable ? accentCss(accentColors(value)) : null)
 }
 
-// on logout: the landing page is always the default orange
+// on logout: the landing page is always the default blue
 export function clearAccent() {
   setCss(null)
 }

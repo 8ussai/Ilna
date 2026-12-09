@@ -92,7 +92,7 @@ export function AdminContact({ catalog, onChanged }: { catalog: Catalog | null; 
       </div>
 
       {notice && (
-        <p role="status" className="rounded-xl border border-line bg-card px-4 py-3 text-sm">
+        <p role="status" className="rounded-xl border border-line bg-card shadow-soft px-4 py-3 text-sm">
           {notice}
         </p>
       )}

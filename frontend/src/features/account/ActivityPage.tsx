@@ -89,7 +89,7 @@ export function ActivityPage({ me, catalog, onOpenPost }: ActivityPageProps) {
   } else {
     content = (
       <>
-        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+        <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-soft">
           {items.map((item) => {
             const replyId = item.type === 'reply' ? item.id : null
             const created = parseServerDate(item.created_at)

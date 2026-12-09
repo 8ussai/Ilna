@@ -747,8 +747,8 @@
       "description": "Pick the color used for buttons, links and highlights. It follows your account to every device.",
       "presets": "Theme color",
       "colors": {
-        "orange": "Orange (default)",
-        "blue": "Blue",
+        "blue": "Blue (default)",
+        "orange": "Orange",
         "green": "Green",
         "purple": "Purple",
         "teal": "Teal",

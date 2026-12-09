@@ -70,7 +70,7 @@ export function NoteViewer({ note, onClose, onEdit }: { note: CourseNote; onClos
       {isDrawing ? (
         <DrawingPages content={note.content} title={title} />
       ) : (
-        <div className="rounded-2xl border border-line bg-card p-5">
+        <div className="rounded-2xl border border-line bg-card shadow-soft p-5">
           {/* each line finds its own direction, as in the editor */}
           {note.content.split('\n').map((line, i) => (
             <p key={i} dir="auto" className="min-h-6 whitespace-pre-wrap break-words">

@@ -222,7 +222,7 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
   const isNewAndEmpty = noteId === null && pages.length === 1 && pages[0].length === 0 && !cleanTitle
 
   return (
-    <div className="rounded-2xl border border-line bg-card">
+    <div className="rounded-2xl border border-line bg-card shadow-soft">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2">
         <button
           type="button"
