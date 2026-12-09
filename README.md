@@ -1,6 +1,10 @@
-# Ilna
+<p align="center">
+  <img src="frontend/public/favicon.svg" alt="Ilna logo" width="96" height="96">
+</p>
 
-**Your university life, in one place.**
+<h1 align="center">Ilna</h1>
+
+<p align="center"><strong>Your university life, in one place.</strong></p>
 
 Ilna is a free study website for university students. It keeps each of your courses (slides, lecture recordings, links and notes) in one place, uses AI to turn them into summaries and quizzes, lets you share courses with classmates, and gives you blogs to talk with students at your university, in your college and in your major.
 
