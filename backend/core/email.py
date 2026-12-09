@@ -18,7 +18,7 @@ def send_contact_email(user: User, subject: str, message: str) -> None:
     email["From"] = config.SMTP_FROM
     email["To"] = config.CONTACT_EMAIL
     email["Reply-To"] = user.email
-    email["Subject"] = f"[Ilna] {subject}"
+    email["Subject"] = f"[ILNA] {subject}"
     email.set_content(
         f"{message}\n\n"
         "---\n"
@@ -41,15 +41,15 @@ def send_otp_email(user: User, code: str) -> None:
     email = EmailMessage()
     email["From"] = config.SMTP_FROM
     email["To"] = user.email
-    email["Subject"] = f"Your Ilna code: {code}"
+    email["Subject"] = f"Your ILNA code: {code}"
     email.set_content(
         f"Hi {user.first_name},\n\n"
-        f"Your Ilna verification code is: {code}\n"
+        f"Your ILNA verification code is: {code}\n"
         f"It expires in {minutes} minutes.\n\n"
-        f"رمز التحقق الخاص بك في Ilna هو: {code}\n"
+        f"رمز التحقق الخاص بك في ILNA هو: {code}\n"
         f"ينتهي خلال {_arabic_minutes(minutes)}.\n\n"
-        "If you didn't create an Ilna account, you can ignore this email.\n"
-        "إذا لم تنشئ حسابًا في Ilna، يمكنك تجاهل هذه الرسالة.\n"
+        "If you didn't create an ILNA account, you can ignore this email.\n"
+        "إذا لم تنشئ حسابًا في ILNA، يمكنك تجاهل هذه الرسالة.\n"
     )
     _send(email)
 
@@ -61,12 +61,12 @@ def send_password_reset_email(user: User, code: str) -> None:
     email = EmailMessage()
     email["From"] = config.SMTP_FROM
     email["To"] = user.email
-    email["Subject"] = f"Your Ilna password reset code: {code}"
+    email["Subject"] = f"Your ILNA password reset code: {code}"
     email.set_content(
         f"Hi {user.first_name},\n\n"
-        f"Your code to reset your Ilna password is: {code}\n"
+        f"Your code to reset your ILNA password is: {code}\n"
         f"It expires in {minutes} minutes.\n\n"
-        f"رمز إعادة تعيين كلمة المرور الخاصة بك في Ilna هو: {code}\n"
+        f"رمز إعادة تعيين كلمة المرور الخاصة بك في ILNA هو: {code}\n"
         f"ينتهي خلال {_arabic_minutes(minutes)}.\n\n"
         "If you didn't ask for this, you can ignore this email. Your password hasn't changed.\n"
         "إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة. لم تتغير كلمة المرور الخاصة بك.\n"
@@ -82,13 +82,13 @@ def send_password_changed_email(user: User) -> None:
     email["From"] = config.SMTP_FROM
     email["To"] = user.email
     email["Reply-To"] = support
-    email["Subject"] = "Your Ilna password was changed"
+    email["Subject"] = "Your ILNA password was changed"
     email.set_content(
         f"Hi {user.first_name},\n\n"
-        "Your Ilna password was just changed, and every device was logged out.\n"
+        "Your ILNA password was just changed, and every device was logged out.\n"
         f"If this wasn't you, reset your password from the login page right away and write to {support}.\n\n"
         f"مرحباً {user.first_name}،\n\n"
-        "تم تغيير كلمة المرور الخاصة بك في Ilna للتو، وتم تسجيل الخروج من جميع الأجهزة.\n"
+        "تم تغيير كلمة المرور الخاصة بك في ILNA للتو، وتم تسجيل الخروج من جميع الأجهزة.\n"
         f"إذا لم تكن أنت، أعد تعيين كلمة المرور من صفحة تسجيل الدخول فوراً وراسلنا على {support}.\n"
     )
     _send(email)
@@ -100,9 +100,9 @@ def send_admin_code_email(code: str) -> None:
     email = EmailMessage()
     email["From"] = config.SMTP_FROM
     email["To"] = config.ADMIN_EMAIL
-    email["Subject"] = f"Ilna admin code: {code}"
+    email["Subject"] = f"ILNA admin code: {code}"
     email.set_content(
-        f"Your Ilna admin login code is: {code}\n"
+        f"Your ILNA admin login code is: {code}\n"
         f"It expires in {config.OTP_EXPIRE_MINUTES} minutes.\n\n"
         "If you didn't ask for this, someone typed the admin email at /admin. "
         "They can't get in without this code.\n"
@@ -118,14 +118,14 @@ def send_suspended_email(user: User, reason: str) -> None:
     email["From"] = config.SMTP_FROM
     email["To"] = user.email
     email["Reply-To"] = support
-    email["Subject"] = "Your Ilna account has been suspended"
+    email["Subject"] = "Your ILNA account has been suspended"
     email.set_content(
         f"Hi {user.first_name},\n\n"
-        "Your Ilna account has been suspended, and you've been logged out.\n"
+        "Your ILNA account has been suspended, and you've been logged out.\n"
         f"Reason: {reason}\n\n"
         f"If you think this is a mistake, reply to this email or write to {support}.\n\n"
         f"مرحباً {user.first_name}،\n\n"
-        "تم إيقاف حسابك في Ilna وتسجيل خروجك.\n"
+        "تم إيقاف حسابك في ILNA وتسجيل خروجك.\n"
         f"السبب: {reason}\n\n"
         f"إذا كنت تعتقد أن هذا خطأ، يمكنك الرد على هذه الرسالة أو مراسلتنا على {support}.\n"
     )
@@ -139,12 +139,12 @@ def send_restored_email(user: User) -> None:
     email["From"] = config.SMTP_FROM
     email["To"] = user.email
     email["Reply-To"] = config.CONTACT_EMAIL
-    email["Subject"] = "Your Ilna account has been restored"
+    email["Subject"] = "Your ILNA account has been restored"
     email.set_content(
         f"Hi {user.first_name},\n\n"
-        "Your Ilna account has been restored. You can log in again.\n\n"
+        "Your ILNA account has been restored. You can log in again.\n\n"
         f"مرحباً {user.first_name}،\n\n"
-        "تمت إعادة تفعيل حسابك في Ilna. يمكنك تسجيل الدخول من جديد.\n"
+        "تمت إعادة تفعيل حسابك في ILNA. يمكنك تسجيل الدخول من جديد.\n"
     )
     _send(email)
 
