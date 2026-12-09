@@ -141,7 +141,7 @@ function FeatureCarousel() {
   )
 }
 
-// What Ilna is, beside the sign-in card on the landing page.
+// What ILNA is, beside the sign-in card on the landing page.
 export function Intro() {
   const { t } = useTranslation()
 
@@ -164,7 +164,7 @@ export function Intro() {
   )
 }
 
-// "Ilna is free … email us". Beside the intro on desktop; Landing shows it
+// "ILNA is free … email us". Beside the intro on desktop; Landing shows it
 // under the sign-in card on phones instead.
 export function IntroNote({ className = '' }: { className?: string }) {
   const { t } = useTranslation()

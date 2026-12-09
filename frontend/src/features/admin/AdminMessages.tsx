@@ -23,7 +23,7 @@ function buildAudience(target: MessageTarget, university: string, college: strin
   return value ? { target, value } : null
 }
 
-// A message from Ilna Admin into students' notifications. The number of recipients is shown before
+// A message from ILNA Admin into students' notifications. The number of recipients is shown before
 // sending, and the server refuses to send if that number changed in the meantime.
 export function AdminMessages({ catalog }: { catalog: Catalog | null }) {
   const { t, i18n } = useTranslation()

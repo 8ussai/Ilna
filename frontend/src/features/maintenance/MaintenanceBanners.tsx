@@ -16,7 +16,7 @@ function readDismissed() {
   }
 }
 
-// "Ilna will be closed from ... to ...", in the last 24 hours before a scheduled closing.
+// "ILNA will be closed from ... to ...", in the last 24 hours before a scheduled closing.
 // Dismissing it hides it for that closing only.
 export function MaintenanceWarning({ status, serverNow }: { status: MaintenanceStatus; serverNow: () => number }) {
   const { t, i18n } = useTranslation()

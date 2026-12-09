@@ -10,7 +10,7 @@ import { primaryButton, secondaryButton } from '../../components/styles'
 const SUBJECT_MAX = 150
 const MESSAGE_MAX = 5000
 
-// Sends a message to the Ilna team by email; replies go to the user's own email address.
+// Sends a message to the ILNA team by email; replies go to the user's own email address.
 export function ContactPage({ email }: { email: string }) {
   const { t } = useTranslation()
   const messageId = useId()

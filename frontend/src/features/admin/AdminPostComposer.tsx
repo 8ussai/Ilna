@@ -15,7 +15,7 @@ const MAX_CONTENT = 5000
 const SCOPES: PostScope[] = ['general', 'university', 'college', 'major']
 const DEFAULT_PIN_HOURS = 24
 
-// A post from Ilna Admin in any blog, optionally pinned to the top for some hours.
+// A post from ILNA Admin in any blog, optionally pinned to the top for some hours.
 export function AdminPostComposer({
   catalog,
   onPosted,
@@ -54,7 +54,7 @@ export function AdminPostComposer({
     pin: pin && !(Number.isInteger(hours) && hours >= 1 && hours <= MAX_PIN_HOURS) ? t('admin.adminPosts.pinRange', { max: MAX_PIN_HOURS }) : undefined,
   }
 
-  // posts as Ilna Admin
+  // posts as ILNA Admin
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)

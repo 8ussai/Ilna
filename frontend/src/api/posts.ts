@@ -41,7 +41,7 @@ export type Post = {
   my_vote: VoteDir
   replies_count: number
   author: Author
-  // written by the admin ("Ilna Admin"); can't be reported
+  // written by the admin ("ILNA Admin"); can't be reported
   is_admin_post: boolean
   // pinned to the top of its blog right now
   is_pinned: boolean

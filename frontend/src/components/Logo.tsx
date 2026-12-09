@@ -1,4 +1,4 @@
-// The Ilna mark: a sand tile with an ink "i" whose dot is the brand blue.
+// The ILNA mark: a sand tile with an ink "i" whose dot is the brand blue.
 // The colors are fixed (not theme tokens) so the mark looks the same everywhere; public/favicon.svg matches it.
 export function LogoMark({ className = 'size-9' }: { className?: string }) {
   return (

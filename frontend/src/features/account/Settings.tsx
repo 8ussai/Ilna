@@ -364,7 +364,7 @@ function PolicyPage() {
   )
 }
 
-// the open-source software, fonts and AI models Ilna is built on (credits.ts)
+// the open-source software, fonts and AI models ILNA is built on (credits.ts)
 function Credits() {
   const { t } = useTranslation()
   return (

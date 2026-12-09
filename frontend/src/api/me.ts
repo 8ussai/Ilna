@@ -72,7 +72,7 @@ export type AppNotification = {
   vote_dir: 1 | -1 | null
   // blank names and anon_number set when it was an anonymous reply
   actor: Author
-  // the hidden admin account ("Ilna Admin")
+  // the hidden admin account ("ILNA Admin")
   actor_is_admin: boolean
   // the post to open; null when there's nothing to open (a removed post)
   post_id: number | null

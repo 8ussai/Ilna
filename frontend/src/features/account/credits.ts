@@ -1,4 +1,4 @@
-// The open-source software, fonts and AI models Ilna is built on, shown under Settings > Policy.
+// The open-source software, fonts and AI models ILNA is built on, shown under Settings > Policy.
 // The MIT, BSD and Apache licenses ask for this notice; keep it in step with package.json,
 // requirements.txt and the fonts in index.html when they change. Names stay in English.
 
@@ -23,7 +23,7 @@ export const CREDITS: CreditGroup[] = [
     ],
   },
   {
-    // runs on Ilna's server
+    // runs on ILNA's server
     key: 'server',
     items: [
       { name: 'FastAPI', by: 'Copyright (c) 2018 Sebastián Ramírez', license: 'MIT', url: 'https://github.com/fastapi/fastapi' },
