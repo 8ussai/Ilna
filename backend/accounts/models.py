@@ -54,7 +54,7 @@ class User(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     # the test account's password, encrypted with a key from SECRET_KEY so the admin panel can show it again
     test_password_enc = Column(String)
-    # the hidden "Ilna Admin" account that owns the admin's posts and messages; it can never log in
+    # the hidden "ILNA Admin" account that owns the admin's posts and messages; it can never log in
     is_system = Column(Boolean, nullable=False, default=False)
 
     created_at = Column(DateTime(timezone=True), default=func.now())

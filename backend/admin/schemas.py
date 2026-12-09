@@ -206,7 +206,7 @@ class MessageAudience(BaseModel):
     value: Optional[str] = None
 
 
-# a message to students, sent as notifications from Ilna Admin
+# a message to students, sent as notifications from ILNA Admin
 class AdminMessageCreate(MessageAudience):
     message: str
     # the count the admin was shown; if the audience changed since, nothing is sent
@@ -236,7 +236,7 @@ def _check_pin_hours(value: Optional[int]) -> Optional[int]:
     return value
 
 
-# a post from Ilna Admin in any blog
+# a post from ILNA Admin in any blog
 class AdminPostCreate(BaseModel):
     scope: PostScope
     # the university, college or major id for a scoped blog; empty for general

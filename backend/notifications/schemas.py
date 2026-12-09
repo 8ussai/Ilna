@@ -14,7 +14,7 @@ class NotificationOut(BaseModel):
     # 1 or -1 for votes, null for replies
     vote_dir: Optional[int]
     actor: PostAuthor
-    # the hidden admin account, shown as "Ilna Admin" with a badge
+    # the hidden admin account, shown as "ILNA Admin" with a badge
     actor_is_admin: bool = False
     # the post to open; null when there's nothing to open (e.g. a removed post)
     post_id: Optional[int]

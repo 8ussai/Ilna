@@ -280,7 +280,7 @@ def _pin_until(hours: int | None) -> datetime | None:
     "/posts", response_model=AdminPostOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(get_admin)]
 )
 def create_admin_post(data: AdminPostCreate, db: Session = Depends(get_db)):
-    """A post from Ilna Admin in any blog: general, or one university's, college's or major's."""
+    """A post from ILNA Admin in any blog: general, or one university's, college's or major's."""
     if data.scope == PostScope.general:
         place = {"university": "", "college": "", "major": ""}
     else:

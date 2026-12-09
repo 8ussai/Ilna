@@ -38,7 +38,7 @@ def preview_message(audience: MessageAudience, db: Session = Depends(get_db)):
 
 @router.post("/messages", response_model=RecipientCount, dependencies=[Depends(get_admin)])
 def send_message(data: AdminMessageCreate, db: Session = Depends(get_db)):
-    """Puts the message in each student's notifications, from Ilna Admin."""
+    """Puts the message in each student's notifications, from ILNA Admin."""
     recipient_ids = [user_id for (user_id,) in _recipients(db, data).all()]
     if not recipient_ids:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nobody to send to")

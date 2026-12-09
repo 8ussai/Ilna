@@ -15,7 +15,7 @@ def get_admin_account(db: Session) -> User:
 
     account = User(
         username=ADMIN_USERNAME,
-        first_name="Ilna",
+        first_name="ILNA",
         last_name="Admin",
         # sign-up only accepts university emails, so no student can claim this one
         email="admin@ilna-academic.com",
