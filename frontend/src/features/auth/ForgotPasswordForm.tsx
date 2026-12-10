@@ -44,7 +44,8 @@ export function ForgotPasswordForm({
       setRequested(identifier.trim())
       setSubmitted(false)
     } catch (err) {
-      setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
+      if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
+      else setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
     } finally {
       setBusy(false)
     }
@@ -143,6 +144,7 @@ function ResetStep({
       else if (err instanceof ApiError && err.detail === 'Code expired') setFormError(t('errors.otpExpired'))
       else if (err instanceof ApiError && err.detail === 'Too many attempts') setFormError(t('errors.otpTooMany'))
       else if (err instanceof ApiError && err.status === 400) setFormError(t('errors.otpWrong'))
+      else if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
       else if (err instanceof ApiError && err.status === 0) setFormError(t('errors.network'))
       else setFormError(t('errors.generic'))
     } finally {
@@ -160,7 +162,8 @@ function ResetStep({
       setCooldown(RESEND_COOLDOWN)
       setNotice(t('auth.otpResent'))
     } catch (err) {
-      setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
+      if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
+      else setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
     }
   }
 

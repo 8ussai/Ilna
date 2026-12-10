@@ -3,7 +3,7 @@ import secrets
 import smtplib
 from datetime import timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ from backend.accounts.schemas import (
     UserCreate,
     UserOut,
 )
+from backend.core import rate_limit
 from backend.core.dependencies import (
     ACCOUNT_SUSPENDED,
     TEST_ACCOUNT_NOT_ALLOWED,
@@ -78,7 +79,8 @@ def send_code(user: User, db: Session) -> bool:
     response_model=UserOut,
     status_code=status.HTTP_201_CREATED,
 )
-def register(user_data: UserCreate, db: Session = Depends(get_db)):
+def register(user_data: UserCreate, request: Request, db: Session = Depends(get_db)):
+    rate_limit.hit(f"email:{rate_limit.client_ip(request)}", config.EMAIL_SENDS_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     if not smtp_configured():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -121,8 +123,9 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/verify-otp")
-def verify_otp(otp_data: OtpVerify, db: Session = Depends(get_db)):
+def verify_otp(otp_data: OtpVerify, request: Request, db: Session = Depends(get_db)):
     """Checks the emailed code; on success the account is verified and logged in."""
+    rate_limit.hit(f"code:{rate_limit.client_ip(request)}", config.CODE_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     user = db.query(User).filter(User.email == otp_data.email).first()
     if not user or user.is_verified or not user.otp_hash:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid code")
@@ -177,7 +180,8 @@ def verify_otp(otp_data: OtpVerify, db: Session = Depends(get_db)):
 
 # always 204, so it can't be used to find out which emails have accounts
 @router.post("/resend-otp", status_code=status.HTTP_204_NO_CONTENT)
-def resend_otp(otp_data: OtpResend, db: Session = Depends(get_db)):
+def resend_otp(otp_data: OtpResend, request: Request, db: Session = Depends(get_db)):
+    rate_limit.hit(f"email:{rate_limit.client_ip(request)}", config.EMAIL_SENDS_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     user = db.query(User).filter(User.email == otp_data.email).first()
     if user and not user.is_verified:
         send_code(user, db)
@@ -242,7 +246,8 @@ def _send_reset_code(identifier: str) -> None:
 
 # always 204, so it can't be used to find out which emails have accounts
 @router.post("/forgot-password", status_code=status.HTTP_204_NO_CONTENT)
-def forgot_password(data: PasswordResetRequest, background_tasks: BackgroundTasks):
+def forgot_password(data: PasswordResetRequest, request: Request, background_tasks: BackgroundTasks):
+    rate_limit.hit(f"email:{rate_limit.client_ip(request)}", config.EMAIL_SENDS_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     if not smtp_configured():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -253,8 +258,11 @@ def forgot_password(data: PasswordResetRequest, background_tasks: BackgroundTask
 
 
 @router.post("/reset-password")
-def reset_password(data: PasswordReset, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def reset_password(
+    data: PasswordReset, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
+):
     """Checks the emailed code; on success the password is changed, other sessions end, and this one is logged in."""
+    rate_limit.hit(f"code:{rate_limit.client_ip(request)}", config.CODE_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     user = _find_login(data.identifier, db)
     # the same answer as a wrong code, so it doesn't tell which accounts exist
     if not user or user.is_system or not user.reset_hash:
@@ -289,19 +297,29 @@ def reset_password(data: PasswordReset, background_tasks: BackgroundTasks, db: S
 # logs in with email or username and password; unverified, banned or turned-off accounts are refused
 @router.post("/login")
 def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
+    rate_limit.hit(f"login:{rate_limit.client_ip(request)}", config.LOGIN_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
 
     user = _find_login(form_data.username, db)
 
+    # wrong passwords are counted per account, from any address; an unknown name is counted the same way,
+    # so the limit doesn't tell which accounts exist
+    account_key = f"login-account:{user.id if user else form_data.username.strip().lower()}"
+    rate_limit.check(account_key, config.ACCOUNT_LOGIN_FAILURES, config.ACCOUNT_LOGIN_WINDOW_SEC)
+
     # the hidden admin account answers like an unknown account
     if not user or user.is_system or not verify_password(form_data.password, user.hashed_password):
+        rate_limit.record(account_key, config.ACCOUNT_LOGIN_WINDOW_SEC)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email or password is incorrect",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    rate_limit.clear(account_key)
 
     # the password was right, so it's safe to say the account is suspended
     if user.is_banned:

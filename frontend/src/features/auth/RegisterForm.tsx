@@ -170,6 +170,8 @@ export function RegisterForm({ onAuthenticated }: { onAuthenticated: (token: str
         setServerErrors({ username: t('errors.usernameTaken') })
       } else if (err instanceof ApiError && err.status === 502) {
         setFormError(t('errors.otpSendFailed'))
+      } else if (err instanceof ApiError && err.status === 429) {
+        setFormError(t('errors.tooManyTries'))
       } else if (err instanceof ApiError && err.status === 0) {
         setFormError(t('errors.network'))
       } else {

@@ -36,6 +36,7 @@ export function LoginForm({ onAuthenticated }: { onAuthenticated: (token: string
       else if (err instanceof ApiError && err.status === 403 && err.detail === TEST_ACCOUNT_OFF) setFormError(t('notices.testOff'))
       else if (err instanceof ApiError && err.status === 403 && unverifiedEmail(err.detail)) setVerifyEmail(unverifiedEmail(err.detail))
       else if (err instanceof ApiError && err.status === 401) setFormError(t('errors.badLogin'))
+      else if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
       else if (err instanceof ApiError && err.status === 0) setFormError(t('errors.network'))
       else setFormError(t('errors.generic'))
     } finally {
