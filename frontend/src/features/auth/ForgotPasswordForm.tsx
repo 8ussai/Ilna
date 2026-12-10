@@ -20,7 +20,7 @@ export function ForgotPasswordForm({
   onBack,
 }: {
   initialIdentifier: string
-  onAuthenticated: (token: string) => void
+  onAuthenticated: () => void
   onBack: () => void
 }) {
   const { t } = useTranslation()
@@ -100,7 +100,7 @@ function ResetStep({
   onBack,
 }: {
   identifier: string
-  onAuthenticated: (token: string) => void
+  onAuthenticated: () => void
   onBack: () => void
 }) {
   const { t } = useTranslation()
@@ -138,7 +138,8 @@ function ResetStep({
 
     setBusy(true)
     try {
-      onAuthenticated(await resetPassword(identifier, code, password))
+      await resetPassword(identifier, code, password)
+      onAuthenticated()
     } catch (err) {
       if (err instanceof ApiError && err.detail === ACCOUNT_SUSPENDED) setFormError(t('errors.suspended'))
       else if (err instanceof ApiError && err.detail === 'Code expired') setFormError(t('errors.otpExpired'))

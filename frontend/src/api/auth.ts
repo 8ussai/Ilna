@@ -54,14 +54,13 @@ export function register(payload: RegisterPayload) {
   })
 }
 
-// register emails a 6-digit code; entering it here verifies the account and logs in
-export async function verifyOtp(email: string, code: string): Promise<string> {
-  const { access_token } = await request<{ access_token: string }>('/auth/verify-otp', {
+// register emails a 6-digit code; entering it here verifies the account and logs in (the server sets the cookie)
+export async function verifyOtp(email: string, code: string): Promise<void> {
+  await request('/auth/verify-otp', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, code }),
   })
-  return access_token
 }
 
 // emails a new sign-up code
@@ -82,14 +81,13 @@ export function forgotPassword(identifier: string) {
   })
 }
 
-// the emailed code and a new password; logs in, and every other session is logged out
-export async function resetPassword(identifier: string, code: string, new_password: string): Promise<string> {
-  const { access_token } = await request<{ access_token: string }>('/auth/reset-password', {
+// the emailed code and a new password; logs in (the server sets the cookie), and every other session is logged out
+export async function resetPassword(identifier: string, code: string, new_password: string): Promise<void> {
+  await request('/auth/reset-password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ identifier, code, new_password }),
   })
-  return access_token
 }
 
 // login answers 403 with this detail when the password is right but the email was never verified
@@ -100,33 +98,65 @@ export function unverifiedEmail(detail: unknown): string | null {
   return null
 }
 
-// The backend uses OAuth2PasswordRequestForm, so login is form-encoded, not JSON.
-export async function login(identifier: string, password: string): Promise<string> {
-  const { access_token } = await request<{ access_token: string }>('/auth/login', {
+// The backend uses OAuth2PasswordRequestForm, so login is form-encoded, not JSON. The server sets the login cookie.
+export async function login(identifier: string, password: string): Promise<void> {
+  await request('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ username: identifier, password }),
   })
-  return access_token
 }
 
-const TOKEN_KEY = 'ilna-token'
+// clears the login cookie; a request that can't reach the server still logs out here
+export async function logout(): Promise<void> {
+  await request('/auth/logout', { method: 'POST' }, false).catch(() => {})
+}
 
-// the student login saved in this browser, if any
-export function getToken(): string | null {
+// The login itself is an HttpOnly cookie the page can't read, so the page keeps only this flag
+// to know whether to open the app or the landing page. A stale flag just meets a 401 and logs out.
+const LOGGED_IN_KEY = 'ilna-logged-in'
+
+// whether this browser was logged in when the site was last used
+export function isLoggedIn(): boolean {
   try {
-    return localStorage.getItem(TOKEN_KEY)
+    return localStorage.getItem(LOGGED_IN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+// saves or clears the logged-in flag
+export function setLoggedIn(loggedIn: boolean) {
+  try {
+    if (loggedIn) localStorage.setItem(LOGGED_IN_KEY, '1')
+    else localStorage.removeItem(LOGGED_IN_KEY)
+  } catch {
+    // storage may be blocked; the student just logs in again next visit
+  }
+}
+
+// where older versions of the site kept the login itself, readable by any script on the page
+const LEGACY_TOKEN_KEY = 'ilna-token'
+
+// a login an older version saved in storage, if any
+export function readLegacyToken(): string | null {
+  try {
+    return localStorage.getItem(LEGACY_TOKEN_KEY)
   } catch {
     return null
   }
 }
 
-// saves or clears the student login in this browser
-export function setToken(token: string | null) {
+// Hands such a login to the server, which moves it into the cookie, so the update doesn't log anyone out.
+// It's removed from storage whether or not that works.
+export async function moveLegacyLogin(token: string): Promise<void> {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch {
-    // storage may be blocked; user will just need to log in again next visit
+    await request('/auth/cookie', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }, false)
+  } finally {
+    try {
+      localStorage.removeItem(LEGACY_TOKEN_KEY)
+    } catch {
+      // storage may be blocked; then there was nothing to remove
+    }
   }
 }

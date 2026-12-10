@@ -9,7 +9,7 @@ const YEAR = new Date().getFullYear()
 // a message shown above the sign-in card, e.g. after a password change logs the user out
 export type LandingNotice = 'passwordChanged' | 'suspended' | 'testOff'
 
-type LandingProps = { notice: LandingNotice | null; onAuthenticated: (token: string) => void }
+type LandingProps = { notice: LandingNotice | null; onAuthenticated: () => void }
 
 // the page for visitors who aren't logged in: what ILNA is, and the sign-in card
 export function Landing({ notice, onAuthenticated }: LandingProps) {

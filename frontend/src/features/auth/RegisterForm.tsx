@@ -50,7 +50,7 @@ function isStudentEmail(email: string, university: University) {
 }
 
 // signing up, in two steps: the person, then their university, college and major
-export function RegisterForm({ onAuthenticated }: { onAuthenticated: (token: string) => void }) {
+export function RegisterForm({ onAuthenticated }: { onAuthenticated: () => void }) {
   const { t, i18n } = useTranslation()
   const isAr = i18n.language === 'ar'
   // a catalog entry's name in the page's language

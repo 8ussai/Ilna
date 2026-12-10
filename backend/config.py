@@ -28,7 +28,8 @@ if not SECRET_KEY:
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 10080
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+# the site sends its login in a cookie instead (core/session_cookie.py), so a missing header isn't an error here
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
 # admin logins come from the emailed code, not a password; tokenUrl only labels the docs page
 admin_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="admin/verify-code", scheme_name="AdminLogin")
 

@@ -10,7 +10,7 @@ import { primaryButton } from '../../components/styles'
 import { VerifyEmailForm } from './VerifyEmailForm'
 
 // logging in with email or username and password
-export function LoginForm({ onAuthenticated }: { onAuthenticated: (token: string) => void }) {
+export function LoginForm({ onAuthenticated }: { onAuthenticated: () => void }) {
   const { t } = useTranslation()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
@@ -30,7 +30,8 @@ export function LoginForm({ onAuthenticated }: { onAuthenticated: (token: string
 
     setBusy(true)
     try {
-      onAuthenticated(await login(identifier.trim(), password))
+      await login(identifier.trim(), password)
+      onAuthenticated()
     } catch (err) {
       if (err instanceof ApiError && err.status === 403 && err.detail === ACCOUNT_SUSPENDED) setFormError(t('errors.suspended'))
       else if (err instanceof ApiError && err.status === 403 && err.detail === TEST_ACCOUNT_OFF) setFormError(t('notices.testOff'))

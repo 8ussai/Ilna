@@ -7,7 +7,7 @@ import { RegisterForm } from './RegisterForm'
 type Tab = 'login' | 'signup'
 
 // the sign-in card on the landing page: Log in and Sign up tabs
-export function AuthCard({ onAuthenticated }: { onAuthenticated: (token: string) => void }) {
+export function AuthCard({ onAuthenticated }: { onAuthenticated: () => void }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('login')
 

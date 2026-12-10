@@ -3,7 +3,7 @@ import secrets
 import smtplib
 from datetime import timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -26,6 +26,7 @@ from backend.core.dependencies import (
     TEST_ACCOUNT_NOT_ALLOWED,
     TEST_ACCOUNT_OFF,
     get_current_user,
+    get_login_token,
 )
 from backend.core.email import (
     send_otp_email,
@@ -38,10 +39,18 @@ from backend.core.security import (
     get_password_hash,
     verify_password,
 )
+from backend.core.session_cookie import clear_login_cookie, set_login_cookie
 from backend.database import SessionLocal, get_db, utc_now
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+# logs the student in: the token goes in the HttpOnly login cookie, and in the answer for API tools and the docs page
+def _log_in(response: Response, user: User) -> dict:
+    token = create_access_token(data={"sub": str(user.id)})
+    set_login_cookie(response, token)
+    return {"access_token": token, "token_type": "bearer"}
 
 
 def send_code(user: User, db: Session) -> bool:
@@ -124,7 +133,7 @@ def register(user_data: UserCreate, request: Request, db: Session = Depends(get_
 
 
 @router.post("/verify-otp")
-def verify_otp(otp_data: OtpVerify, request: Request, db: Session = Depends(get_db)):
+def verify_otp(otp_data: OtpVerify, request: Request, response: Response, db: Session = Depends(get_db)):
     """Checks the emailed code; on success the account is verified and logged in."""
     rate_limit.hit(f"code:{rate_limit.client_ip(request)}", config.CODE_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     user = db.query(User).filter(User.email == otp_data.email).first()
@@ -174,10 +183,7 @@ def verify_otp(otp_data: OtpVerify, request: Request, db: Session = Depends(get_
     user.otp_attempts = 0
     db.commit()
 
-    return {
-        "access_token": create_access_token(data={"sub": str(user.id)}),
-        "token_type": "bearer",
-    }
+    return _log_in(response, user)
 
 
 # always 204, so it can't be used to find out which emails have accounts
@@ -261,7 +267,11 @@ def forgot_password(data: PasswordResetRequest, request: Request, background_tas
 
 @router.post("/reset-password")
 def reset_password(
-    data: PasswordReset, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
+    data: PasswordReset,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
 ):
     """Checks the emailed code; on success the password is changed, other sessions end, and this one is logged in."""
     rate_limit.hit(f"code:{rate_limit.client_ip(request)}", config.CODE_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
@@ -292,16 +302,14 @@ def reset_password(
     db.commit()
     background_tasks.add_task(_send_password_changed, user.id)
 
-    return {
-        "access_token": create_access_token(data={"sub": str(user.id)}),
-        "token_type": "bearer",
-    }
+    return _log_in(response, user)
 
 
 # logs in with email or username and password; unverified, banned or turned-off accounts are refused
 @router.post("/login")
 def login(
     request: Request,
+    response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
@@ -342,12 +350,7 @@ def login(
             detail={"code": "email_not_verified", "email": user.email},
         )
 
-    access_token = create_access_token(data={"sub": str(user.id)})
-
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-    }
+    return _log_in(response, user)
 
 
 # the logged-in student's own account
@@ -360,6 +363,7 @@ def get_me(current_user: User = Depends(get_current_user)):
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(
     password_data: PasswordChange,
+    response: Response,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -377,4 +381,23 @@ def change_password(
     # this logs out every session, the one that made the change too; the app then asks to log in again
     _set_password(current_user, password_data.new_password)
     db.commit()
+    clear_login_cookie(response)
     background_tasks.add_task(_send_password_changed, current_user.id)
+
+
+# logs out of this browser by clearing the login cookie; open to anyone, since it only clears the caller's own cookie
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response):
+    clear_login_cookie(response)
+
+
+# Moves a login an older version of the site kept in the browser's storage into the cookie, so updating the site
+# doesn't log anyone out. The site calls it once, with that login in the Authorization header. Those logins last
+# 7 days, so this can go a week after the cookie version is live.
+@router.post("/cookie", status_code=status.HTTP_204_NO_CONTENT)
+def move_login_to_cookie(
+    response: Response,
+    token: str = Depends(get_login_token),
+    current_user: User = Depends(get_current_user),
+):
+    set_login_cookie(response, token)

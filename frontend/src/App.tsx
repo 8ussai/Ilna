@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { clearAccent } from './lib/accent'
-import { getToken, setToken } from './api/auth'
-import { setAuth } from './api/client'
+import { isLoggedIn, logout, moveLegacyLogin, readLegacyToken, setLoggedIn } from './api/auth'
+import { setSessionHandler } from './api/client'
 import type { LogoutReason } from './api/client'
 import { MaintenanceBypassBanner, MaintenanceWarning } from './features/maintenance/MaintenanceBanners'
 import { MaintenancePage } from './features/maintenance/MaintenanceScreen'
@@ -22,15 +22,30 @@ export default function App() {
 
 // the student site: landing page or the logged-in app, or the maintenance page
 function Site() {
-  const [token, setTokenState] = useState<string | null>(getToken)
+  const [loggedIn, setLoggedInState] = useState(isLoggedIn)
+  // a login an older version kept in storage, moved into the cookie before the app opens
+  const [legacyToken] = useState(readLegacyToken)
+  const [movingLogin, setMovingLogin] = useState(legacyToken !== null)
   const [notice, setNotice] = useState<LandingNotice | null>(null)
   const { status, serverNow, refresh } = useMaintenance()
 
-  // saves or clears the login and clears any notice
-  function updateToken(next: string | null) {
-    setToken(next)
-    setTokenState(next)
-    if (next === null) clearAccent()
+  // moves the old login into the cookie once; if it's no longer good, the landing page opens
+  useEffect(() => {
+    if (legacyToken === null) return
+    moveLegacyLogin(legacyToken)
+      .then(() => updateLoggedIn(true))
+      .catch(() => updateLoggedIn(false))
+      .finally(() => setMovingLogin(false))
+  }, [legacyToken])
+
+  // marks the student logged in or out and clears any notice; logging out also clears the login cookie
+  function updateLoggedIn(next: boolean) {
+    setLoggedIn(next)
+    setLoggedInState(next)
+    if (!next) {
+      clearAccent()
+      void logout()
+    }
     setNotice(null)
   }
 
@@ -38,27 +53,30 @@ function Site() {
   function onLogout() {
     // the landing page lives at "/"; don't leave the old page's path (e.g. /general) in the address bar
     window.history.replaceState(null, '', '/')
-    updateToken(null)
+    updateLoggedIn(false)
   }
 
   // logs out after a password change, with a notice to sign in again
   function onPasswordChanged() {
     // the next sign-in should start on the feed, not back on the settings page
     window.history.replaceState(null, '', '/')
-    updateToken(null)
+    updateLoggedIn(false)
     setNotice('passwordChanged')
   }
 
   // the server ended the session: expired, banned or turned off
   function onSessionEnded(reason: LogoutReason) {
-    updateToken(null)
+    updateLoggedIn(false)
     // a banned student is told why they were logged out; the suspended email follows
     if (reason === 'suspended') setNotice('suspended')
     else if (reason === 'testOff') setNotice('testOff')
   }
 
-  // set during render so child effects already send the token on their first request
-  setAuth(token, token ? onSessionEnded : null)
+  // set during render, so a refusal of the app's very first requests already ends the session
+  setSessionHandler(loggedIn ? onSessionEnded : null)
+
+  // nothing to show until an old login is moved, or the app's first requests would go out without it
+  if (movingLogin) return null
 
   // closed: everyone sees the countdown instead of the site. The login is kept, and the page they were on
   // (it's in the address bar) opens again when the site does.
@@ -70,10 +88,10 @@ function Site() {
     <>
       {status && <MaintenanceWarning status={status} serverNow={serverNow} />}
       {status && <MaintenanceBypassBanner status={status} />}
-      {token ? (
+      {loggedIn ? (
         <Home onLogout={onLogout} onPasswordChanged={onPasswordChanged} />
       ) : (
-        <Landing notice={notice} onAuthenticated={updateToken} />
+        <Landing notice={notice} onAuthenticated={() => updateLoggedIn(true)} />
       )}
     </>
   )

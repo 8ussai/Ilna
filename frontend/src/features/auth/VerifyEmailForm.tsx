@@ -17,7 +17,7 @@ export function VerifyEmailForm({
   onBack,
 }: {
   email: string
-  onAuthenticated: (token: string) => void
+  onAuthenticated: () => void
   onBack: () => void
 }) {
   const { t } = useTranslation()
@@ -46,7 +46,8 @@ export function VerifyEmailForm({
 
     setBusy(true)
     try {
-      onAuthenticated(await verifyOtp(email, code))
+      await verifyOtp(email, code)
+      onAuthenticated()
     } catch (err) {
       if (err instanceof ApiError && err.detail === ACCOUNT_SUSPENDED) setFormError(t('errors.suspended'))
       else if (err instanceof ApiError && err.detail === 'Code expired, new code sent') {
