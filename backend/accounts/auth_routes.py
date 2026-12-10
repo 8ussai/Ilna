@@ -20,6 +20,7 @@ from backend.accounts.schemas import (
     UserOut,
 )
 from backend.core import rate_limit
+from backend.core.code_tries import take_code_try
 from backend.core.dependencies import (
     ACCOUNT_SUSPENDED,
     TEST_ACCOUNT_NOT_ALLOWED,
@@ -143,14 +144,15 @@ def verify_otp(otp_data: OtpVerify, request: Request, db: Session = Depends(get_
             sent = False
         detail = "Code expired, new code sent" if sent else "Code expired"
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    # read before the try is taken: a right code sent at the same moment may clear it
+    hashes = user.otp_hash.split()[::-1]
+    if not take_code_try(db, User, user.id, User.otp_attempts):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
 
     # any recent code works, newest first
     code = otp_data.code.strip()
-    hashes = user.otp_hash.split()[::-1]
     match = next((i for i, h in enumerate(hashes) if verify_password(code, h)), None)
     if match is None:
-        user.otp_attempts += 1
-        db.commit()
         logger.info(
             "Wrong sign-up code for user %s (attempt %s, last code sent %s)",
             user.id,
@@ -271,10 +273,12 @@ def reset_password(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
     if utc_now() > user.reset_expires_at:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Code expired")
+    # read before the try is taken: a right code sent at the same moment may clear it
+    reset_hash = user.reset_hash
+    if not take_code_try(db, User, user.id, User.reset_attempts):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
 
-    if not verify_password(data.code.strip(), user.reset_hash):
-        user.reset_attempts += 1
-        db.commit()
+    if not verify_password(data.code.strip(), reset_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid code")
     # the code was right, so it's safe to say the account is suspended
     if user.is_banned:

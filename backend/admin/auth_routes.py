@@ -4,6 +4,7 @@ import smtplib
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from backend import config
@@ -15,6 +16,7 @@ from backend.admin.schemas import (
     AdminToken,
 )
 from backend.core import rate_limit
+from backend.core.code_tries import take_code_try
 from backend.core.dependencies import get_admin
 from backend.core.email import send_admin_code_email, smtp_configured
 from backend.core.security import create_admin_token, get_password_hash, verify_password
@@ -94,14 +96,22 @@ def verify_code(data: AdminCodeVerify, request: Request, db: Session = Depends(g
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Code expired")
     if latest.attempts >= config.OTP_MAX_ATTEMPTS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
+    code_hash = latest.code_hash
+    if not take_code_try(db, AdminCode, latest.id, AdminCode.attempts):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
 
-    if not verify_password(data.code.strip(), latest.code_hash):
-        latest.attempts += 1
-        db.commit()
+    if not verify_password(data.code.strip(), code_hash):
         raise wrong_code
 
-    # a code works once
-    latest.code_hash = None
+    # a code works once: cleared in one UPDATE, so the same code sent twice at once logs in only one of them
+    used = db.execute(
+        update(AdminCode)
+        .where(AdminCode.id == latest.id, AdminCode.code_hash == code_hash)
+        .values(code_hash=None)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if used != 1:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Code expired")
     db.add(AdminLog(action="login"))
     db.commit()
 
