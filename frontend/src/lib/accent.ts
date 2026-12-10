@@ -87,7 +87,7 @@ export function accentColors(value: string | null | undefined): AccentColors {
 }
 
 const STYLE_ID = 'ilna-accent'
-// read by the script in index.html, so the color is there before the first paint
+// read by public/theme-init.js, so the color is there before the first paint
 const STORAGE_KEY = 'ilna-accent-css'
 
 // :root:root outranks index.css's :root rules, whichever stylesheet loads last

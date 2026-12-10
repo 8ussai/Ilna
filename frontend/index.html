@@ -14,34 +14,8 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Inter:wght@400;500;600&family=Noto+Naskh+Arabic:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap"
       rel="stylesheet"
     />
-    <script>
-      // Apply saved theme/language before first paint so there is no flash.
-      (function () {
-        var theme, lang, accentCss;
-        try {
-          theme = localStorage.getItem('ilna-theme');
-          lang = localStorage.getItem('ilna-lang');
-          // the logged-in user's theme color, written by src/accent.ts
-          accentCss = localStorage.getItem('ilna-accent-css');
-        } catch (e) {}
-        if (accentCss) {
-          var style = document.createElement('style');
-          style.id = 'ilna-accent';
-          style.textContent = accentCss;
-          document.head.appendChild(style);
-        }
-        if (theme !== 'dark' && theme !== 'light') {
-          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        if (lang !== 'ar' && lang !== 'en') {
-          lang = (navigator.language || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en';
-        }
-        var root = document.documentElement;
-        root.setAttribute('data-theme', theme);
-        root.setAttribute('lang', lang);
-        root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-      })();
-    </script>
+    <!-- applies the saved theme and language before first paint, so there is no flash -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

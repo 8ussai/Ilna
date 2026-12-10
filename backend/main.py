@@ -22,6 +22,7 @@ from backend.admin.account import get_admin_account
 from backend.blog import post_routes, reply_routes, report_routes
 from backend.contact import routes as contact_routes
 from backend.core.security import is_maintenance_bypass
+from backend.core.security_headers import SecurityHeadersMiddleware
 from backend.courses import routes as course_routes
 from backend.courses import sharing_routes as course_sharing_routes
 from backend.courses.models import CourseMaterial, MaterialTranscript
@@ -149,6 +150,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# added last, so it's the outermost and every answer gets the headers, a 503 or a CORS preflight too
+app.add_middleware(SecurityHeadersMiddleware)
 
 run_migrations()
 

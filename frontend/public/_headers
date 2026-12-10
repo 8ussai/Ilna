@@ -1,0 +1,14 @@
+# Security headers for every page and file of the site; Cloudflare Workers reads this file from dist/.
+# Content-Security-Policy, by part:
+#   script-src 'self': only the site's own scripts, none inline (the theme script is public/theme-init.js)
+#   style-src: Google Fonts' CSS, plus inline styles (the theme color's <style> and React style props)
+#   img-src: blob: for post pictures and uploads, https: for the favicons of saved links
+#   media-src, frame-src, object-src blob:: recordings and PDFs are fetched with the login and shown from blob: URLs
+#   connect-src: the API; frame-ancestors 'none': no other site can put this one in a frame
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://api.ilna-academic.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), geolocation=(), payment=(), microphone=(self)
