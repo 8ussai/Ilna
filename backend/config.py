@@ -28,7 +28,8 @@ if not SECRET_KEY:
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 10080
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+# the site sends its login in a cookie instead (core/session_cookie.py), so a missing header isn't an error here
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
 # admin logins come from the emailed code, not a password; tokenUrl only labels the docs page
 admin_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="admin/verify-code", scheme_name="AdminLogin")
 
@@ -184,6 +185,24 @@ OTP_CODES_KEPT = 3
 OTP_MAX_ATTEMPTS = 5
 # seconds before another code can be sent to the same account
 OTP_RESEND_COOLDOWN_SECONDS = 60
+
+# Limits on the public sign-in endpoints, per visitor address, over AUTH_RATE_WINDOW_SEC (core/rate_limit.py).
+# They run bcrypt, which is slow on purpose, so a flood of them could take the server's CPU.
+# Generous, since a whole class on campus Wi-Fi shares one address.
+AUTH_RATE_WINDOW_SEC = 10 * 60
+# logins, right or wrong
+LOGIN_TRIES_PER_IP = 60
+# 6-digit code checks: sign-up, password reset and the admin login
+CODE_TRIES_PER_IP = 30
+# requests that send an email: sign-up, a new sign-up code, password reset and the admin code
+EMAIL_SENDS_PER_IP = 20
+# wrong passwords for one account from anywhere, before its logins wait out ACCOUNT_LOGIN_WINDOW_SEC
+ACCOUNT_LOGIN_FAILURES = 10
+ACCOUNT_LOGIN_WINDOW_SEC = 15 * 60
+
+# the API docs (/docs, /redoc, /openapi.json) list every endpoint, the admin ones too, so they're off unless
+# .env turns them on with API_DOCS=1; on for development, off on the public server
+API_DOCS = os.getenv("API_DOCS", "").strip().lower() in ("1", "true", "yes")
 
 # the one admin logs in at /admin with a code sent to this address; set in .env
 ADMIN_EMAIL = (os.getenv("ADMIN_EMAIL") or "").strip().lower()

@@ -17,7 +17,7 @@ export function VerifyEmailForm({
   onBack,
 }: {
   email: string
-  onAuthenticated: (token: string) => void
+  onAuthenticated: () => void
   onBack: () => void
 }) {
   const { t } = useTranslation()
@@ -46,7 +46,8 @@ export function VerifyEmailForm({
 
     setBusy(true)
     try {
-      onAuthenticated(await verifyOtp(email, code))
+      await verifyOtp(email, code)
+      onAuthenticated()
     } catch (err) {
       if (err instanceof ApiError && err.detail === ACCOUNT_SUSPENDED) setFormError(t('errors.suspended'))
       else if (err instanceof ApiError && err.detail === 'Code expired, new code sent') {
@@ -58,6 +59,7 @@ export function VerifyEmailForm({
       } else if (err instanceof ApiError && err.detail === 'Code expired') setFormError(t('errors.otpExpired'))
       else if (err instanceof ApiError && err.detail === 'Too many attempts') setFormError(t('errors.otpTooMany'))
       else if (err instanceof ApiError && err.status === 400) setFormError(t('errors.otpWrong'))
+      else if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
       else if (err instanceof ApiError && err.status === 0) setFormError(t('errors.network'))
       else setFormError(t('errors.generic'))
     } finally {
@@ -76,7 +78,8 @@ export function VerifyEmailForm({
       setCooldown(RESEND_COOLDOWN)
       setNotice(t('auth.otpResent'))
     } catch (err) {
-      setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.otpSendFailed'))
+      if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
+      else setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.otpSendFailed'))
     }
   }
 

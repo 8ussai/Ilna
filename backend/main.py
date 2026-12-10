@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from backend import config
 from backend.accounts import auth_routes, me_routes
 
 # every model module, so each table is registered with Base before the first query
@@ -21,6 +22,8 @@ from backend.admin.account import get_admin_account
 from backend.blog import post_routes, reply_routes, report_routes
 from backend.contact import routes as contact_routes
 from backend.core.security import is_maintenance_bypass
+from backend.core.security_headers import SecurityHeadersMiddleware
+from backend.core.session_cookie import request_token
 from backend.courses import routes as course_routes
 from backend.courses import sharing_routes as course_sharing_routes
 from backend.courses.models import CourseMaterial, MaterialTranscript
@@ -105,10 +108,14 @@ app = FastAPI(
     description="Academic Platform API for managing courses, users, and authentication.",
     version="2.2.6",
     lifespan=lifespan,
+    docs_url="/docs" if config.API_DOCS else None,
+    redoc_url="/redoc" if config.API_DOCS else None,
+    openapi_url="/openapi.json" if config.API_DOCS else None,
 )
 
-# what still answers while the site is closed: the admin panel, the status check the app polls, the catalog, docs
-MAINTENANCE_OPEN_PATHS = ("/admin", "/meta", "/health", "/docs", "/redoc", "/openapi.json")
+# what still answers while the site is closed: the admin panel, the status check the app polls, the catalog, docs,
+# and logging out, which only clears the caller's own login cookie
+MAINTENANCE_OPEN_PATHS = ("/admin", "/meta", "/health", "/docs", "/redoc", "/openapi.json", "/auth/logout")
 
 
 async def _maintenance_gate(request: Request, call_next):
@@ -119,8 +126,8 @@ async def _maintenance_gate(request: Request, call_next):
     window = maintenance.current_window()
     if window is None or maintenance.state(window) != "on":
         return await call_next(request)
-    auth = request.headers.get("authorization", "")
-    if auth.lower().startswith("bearer ") and is_maintenance_bypass(auth[7:].strip()):
+    token = request_token(request)
+    if token and is_maintenance_bypass(token):
         return await call_next(request)
     seconds_left = max(1, int((window.ends_at - utc_now()).total_seconds()))
     return JSONResponse(
@@ -145,6 +152,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# added last, so it's the outermost and every answer gets the headers, a 503 or a CORS preflight too
+app.add_middleware(SecurityHeadersMiddleware)
 
 run_migrations()
 

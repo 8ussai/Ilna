@@ -1,12 +1,14 @@
 from datetime import timezone
+from typing import Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from backend.accounts.models import User
 from backend.config import ALGORITHM, SECRET_KEY, admin_oauth2_scheme, oauth2_scheme
 from backend.core.security import ADMIN_SCOPE
+from backend.core.session_cookie import request_token
 from backend.database import get_db
 
 # the detail the frontend looks for to show "your account has been suspended"
@@ -17,8 +19,21 @@ TEST_ACCOUNT_OFF = "Test account turned off"
 TEST_ACCOUNT_NOT_ALLOWED = "Test accounts can't do this"
 
 
+# the student login a request carries, from the Authorization header or the login cookie; 401 without one.
+# oauth2_scheme is only read here so the docs page keeps its Authorize button
+def get_login_token(request: Request, _header: Optional[str] = Depends(oauth2_scheme)) -> str:
+    token = request_token(request)
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return token
+
+
 # the logged-in student from the token; refuses bad, old, admin, banned and turned-off logins
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
+def get_current_user(token: str = Depends(get_login_token), db: Session = Depends(get_db)) -> User:
 
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

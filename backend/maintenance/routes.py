@@ -1,7 +1,7 @@
 import json
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from backend.accounts.models import User
@@ -9,6 +9,7 @@ from backend.admin.models import AdminLog
 from backend.config import MAINTENANCE_MAX_WINDOW
 from backend.core.dependencies import get_admin
 from backend.core.security import create_maintenance_bypass_token
+from backend.core.session_cookie import set_login_cookie
 from backend.database import get_db, utc_now
 from backend.maintenance import service as maintenance
 from backend.maintenance.models import Maintenance
@@ -76,8 +77,9 @@ def end_maintenance(db: Session = Depends(get_db)):
 
 
 @router.post("/enter/{user_id}", response_model=MaintenanceBypass)
-def enter_as_test_user(user_id: int, db: Session = Depends(get_db)):
-    """A login for a test user that may use the site while it's closed, until the window ends."""
+def enter_as_test_user(user_id: int, response: Response, db: Session = Depends(get_db)):
+    """A login for a test user that may use the site while it's closed, until the window ends.
+    It's set as this browser's login cookie, so the site opened next is logged in as the test user."""
     window = maintenance.current_window()
     if window is None:
         raise HTTPException(
@@ -98,4 +100,6 @@ def enter_as_test_user(user_id: int, db: Session = Depends(get_db)):
         )
     )
     db.commit()
-    return MaintenanceBypass(token=create_maintenance_bypass_token(user.id, window.ends_at), expires_at=window.ends_at)
+    token = create_maintenance_bypass_token(user.id, window.ends_at)
+    set_login_cookie(response, token)
+    return MaintenanceBypass(token=token, expires_at=window.ends_at)

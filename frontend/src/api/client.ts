@@ -12,11 +12,12 @@ export class ApiError extends Error {
 }
 
 // status 0 means the request never reached the server;
-// admin requests pass notifyUnauthorized = false so a 401 there doesn't log the student out
+// admin requests pass notifyUnauthorized = false so a 401 there doesn't log the student out.
+// Every request sends the student login cookie, which the page's scripts can't read (backend/core/session_cookie.py)
 export async function request<T>(path: string, init?: RequestInit, notifyUnauthorized = true): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${BASE_URL}${path}`, init)
+    response = await fetch(`${BASE_URL}${path}`, { ...init, credentials: 'include' })
   } catch {
     throw new ApiError(0, 'network')
   }
@@ -29,7 +30,6 @@ export async function request<T>(path: string, init?: RequestInit, notifyUnautho
   return body as T
 }
 
-let authToken: string | null = null
 // matches ACCOUNT_SUSPENDED in backend/core/dependencies.py
 export const ACCOUNT_SUSPENDED = 'Account suspended'
 // matches TEST_ACCOUNT_OFF: the admin turned this test account off
@@ -61,31 +61,29 @@ function checkSession(status: number, detail: unknown) {
   else if (status === 503 && isMaintenanceDetail(detail)) onMaintenance?.()
 }
 
-// App keeps these in sync with the logged-in session.
-export function setAuth(token: string | null, handleUnauthorized: ((reason: LogoutReason) => void) | null) {
-  authToken = token
+// App sets this while a student is logged in, so a refused request ends the session
+export function setSessionHandler(handleUnauthorized: ((reason: LogoutReason) => void) | null) {
   onUnauthorized = handleUnauthorized
 }
 
-// a request with the student login
+// a request that needs the student login; the cookie carries it, like every request
 export function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers)
-  if (authToken) headers.set('Authorization', `Bearer ${authToken}`)
-  return request<T>(path, { ...init, headers })
+  return request<T>(path, init)
 }
 
 // a file the API only serves to its owner, so it can't be a plain <a href> or <img src>
 export function authBlob(path: string): Promise<Blob> {
-  return blobRequest(path, authToken, true)
+  return blobRequest(path, null, true)
 }
 
+// token is the admin login, null for the student's (the cookie);
 // notifySession is false for the admin panel, whose 401 mustn't log the student out
 export async function blobRequest(path: string, token: string | null, notifySession: boolean): Promise<Blob> {
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   let response: Response
   try {
-    response = await fetch(`${BASE_URL}${path}`, { headers })
+    response = await fetch(`${BASE_URL}${path}`, { headers, credentials: 'include' })
   } catch {
     throw new ApiError(0, 'network')
   }
@@ -107,7 +105,8 @@ export function authUpload<T>(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${BASE_URL}${path}`)
-    if (authToken) xhr.setRequestHeader('Authorization', `Bearer ${authToken}`)
+    // sends the login cookie
+    xhr.withCredentials = true
     xhr.responseType = 'json'
 
     xhr.upload.onprogress = (e) => {

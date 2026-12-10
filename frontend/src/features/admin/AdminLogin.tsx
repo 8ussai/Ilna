@@ -35,6 +35,7 @@ export function AdminLogin({ onAuthenticated }: { onAuthenticated: (token: strin
   // shows why sending or checking the code failed
   function showError(err: unknown) {
     if (err instanceof ApiError && err.status === 0) setFormError(t('errors.network'))
+    else if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
     else if (err instanceof ApiError && err.status === 503) setFormError(t('admin.login.emailDown'))
     else setFormError(t('errors.generic'))
   }

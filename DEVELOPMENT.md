@@ -41,6 +41,7 @@ Copy `.env.example` to `.env` and fill it in:
 | `GOOGLE_API_KEY` | Gemini, for summaries and quizzes |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Sends sign-up codes, password resets and contact messages. Port 465 uses SSL, anything else STARTTLS. |
 | `ADMIN_EMAIL` | The only address that can get an admin login code at `/admin` |
+| `API_DOCS` | `1` opens the API docs at `/docs`. Leave it out on the public server, since the docs list every endpoint. |
 
 Start the API from the project root:
 
@@ -48,7 +49,7 @@ Start the API from the project root:
 uvicorn backend.main:app --reload --port 8000
 ```
 
-On the first start the backend creates the database (`ilna.db`), the upload and index folders, and the admin account. The API docs are at http://localhost:8000/docs.
+On the first start the backend creates the database (`ilna.db`), the upload and index folders, and the admin account. With `API_DOCS=1` in `.env`, the API docs are at http://localhost:8000/docs.
 
 The database is managed with Alembic migrations (`backend/migrations`), which the backend runs on every start. After changing a model, make a migration from the project root and read the generated file before committing it:
 

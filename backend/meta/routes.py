@@ -1,9 +1,8 @@
-from typing import Optional
-
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Request
 
 from backend.core.catalog import CATALOG
 from backend.core.security import is_maintenance_bypass
+from backend.core.session_cookie import request_token
 from backend.maintenance import service as maintenance
 from backend.maintenance.schemas import MaintenanceStatus
 
@@ -17,8 +16,8 @@ def get_universities():
 
 
 @router.get("/status", response_model=MaintenanceStatus)
-def get_status(authorization: Optional[str] = Header(default=None)):
+def get_status(request: Request):
     """Whether the site is closed for maintenance (or will be); answers while it's closed too.
     bypass is true for a test user's login opened from the admin panel, which may use the site anyway."""
-    token = authorization[7:].strip() if authorization and authorization.lower().startswith("bearer ") else ""
+    token = request_token(request)
     return maintenance.status_out(maintenance.current_window(), bypass=bool(token) and is_maintenance_bypass(token))

@@ -3,7 +3,8 @@ import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from backend import config
@@ -14,6 +15,8 @@ from backend.admin.schemas import (
     AdminSession,
     AdminToken,
 )
+from backend.core import rate_limit
+from backend.core.code_tries import take_code_try
 from backend.core.dependencies import get_admin
 from backend.core.email import send_admin_code_email, smtp_configured
 from backend.core.security import create_admin_token, get_password_hash, verify_password
@@ -70,7 +73,8 @@ def _send_admin_code() -> None:
 
 # emails a login code if this is the admin's email; answers the same either way
 @router.post("/request-code", status_code=status.HTTP_202_ACCEPTED)
-def request_code(data: AdminCodeRequest, background_tasks: BackgroundTasks):
+def request_code(data: AdminCodeRequest, request: Request, background_tasks: BackgroundTasks):
+    rate_limit.hit(f"email:{rate_limit.client_ip(request)}", config.EMAIL_SENDS_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     if not smtp_configured():
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Email isn't set up")
     if _is_admin_email(data.email):
@@ -80,7 +84,8 @@ def request_code(data: AdminCodeRequest, background_tasks: BackgroundTasks):
 
 # logs the admin in with the emailed code
 @router.post("/verify-code", response_model=AdminToken)
-def verify_code(data: AdminCodeVerify, db: Session = Depends(get_db)):
+def verify_code(data: AdminCodeVerify, request: Request, db: Session = Depends(get_db)):
+    rate_limit.hit(f"code:{rate_limit.client_ip(request)}", config.CODE_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
     wrong_code = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Wrong code")
     # a wrong email gets the wrong-code answer and doesn't use up the admin's tries
     if not _is_admin_email(data.email):
@@ -91,14 +96,22 @@ def verify_code(data: AdminCodeVerify, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Code expired")
     if latest.attempts >= config.OTP_MAX_ATTEMPTS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
+    code_hash = latest.code_hash
+    if not take_code_try(db, AdminCode, latest.id, AdminCode.attempts):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
 
-    if not verify_password(data.code.strip(), latest.code_hash):
-        latest.attempts += 1
-        db.commit()
+    if not verify_password(data.code.strip(), code_hash):
         raise wrong_code
 
-    # a code works once
-    latest.code_hash = None
+    # a code works once: cleared in one UPDATE, so the same code sent twice at once logs in only one of them
+    used = db.execute(
+        update(AdminCode)
+        .where(AdminCode.id == latest.id, AdminCode.code_hash == code_hash)
+        .values(code_hash=None)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if used != 1:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Code expired")
     db.add(AdminLog(action="login"))
     db.commit()
 

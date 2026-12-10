@@ -20,7 +20,7 @@ export function ForgotPasswordForm({
   onBack,
 }: {
   initialIdentifier: string
-  onAuthenticated: (token: string) => void
+  onAuthenticated: () => void
   onBack: () => void
 }) {
   const { t } = useTranslation()
@@ -44,7 +44,8 @@ export function ForgotPasswordForm({
       setRequested(identifier.trim())
       setSubmitted(false)
     } catch (err) {
-      setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
+      if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
+      else setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
     } finally {
       setBusy(false)
     }
@@ -99,7 +100,7 @@ function ResetStep({
   onBack,
 }: {
   identifier: string
-  onAuthenticated: (token: string) => void
+  onAuthenticated: () => void
   onBack: () => void
 }) {
   const { t } = useTranslation()
@@ -137,12 +138,14 @@ function ResetStep({
 
     setBusy(true)
     try {
-      onAuthenticated(await resetPassword(identifier, code, password))
+      await resetPassword(identifier, code, password)
+      onAuthenticated()
     } catch (err) {
       if (err instanceof ApiError && err.detail === ACCOUNT_SUSPENDED) setFormError(t('errors.suspended'))
       else if (err instanceof ApiError && err.detail === 'Code expired') setFormError(t('errors.otpExpired'))
       else if (err instanceof ApiError && err.detail === 'Too many attempts') setFormError(t('errors.otpTooMany'))
       else if (err instanceof ApiError && err.status === 400) setFormError(t('errors.otpWrong'))
+      else if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
       else if (err instanceof ApiError && err.status === 0) setFormError(t('errors.network'))
       else setFormError(t('errors.generic'))
     } finally {
@@ -160,7 +163,8 @@ function ResetStep({
       setCooldown(RESEND_COOLDOWN)
       setNotice(t('auth.otpResent'))
     } catch (err) {
-      setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
+      if (err instanceof ApiError && err.status === 429) setFormError(t('errors.tooManyTries'))
+      else setFormError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.resetUnavailable'))
     }
   }
 
