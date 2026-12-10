@@ -141,7 +141,7 @@ For an empty site, copy only `.env`; the database is created on first start. The
 ```bash
 sudo systemctl start ilna-backend
 journalctl -u ilna-backend -f          # Ctrl+C stops watching, not the app
-curl -s localhost:8000/docs | head -5  # should print HTML
+curl -s localhost:8000/health          # should print {"status":"ok"}
 ```
 
 ### 4. Tunnel for the API
@@ -152,7 +152,7 @@ In Cloudflare → **Zero Trust → Networks → Tunnels**:
 2. Otherwise, **Create a tunnel** → Cloudflared → `ilna-server` → **Debian, arm64**. Run its install and `sudo cloudflared service install <token>` commands on the server.
 3. Add a route: subdomain `api`, domain `ilna-academic.com`, service URL **`http://localhost:8000`** (it must start with `http://`).
 
-Check that <https://api.ilna-academic.com/docs> opens.
+Check that <https://api.ilna-academic.com/health> answers.
 
 ### 5. Frontend on Cloudflare Workers
 

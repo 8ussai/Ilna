@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from backend import config
 from backend.accounts import auth_routes, me_routes
 
 # every model module, so each table is registered with Base before the first query
@@ -105,6 +106,9 @@ app = FastAPI(
     description="Academic Platform API for managing courses, users, and authentication.",
     version="2.2.6",
     lifespan=lifespan,
+    docs_url="/docs" if config.API_DOCS else None,
+    redoc_url="/redoc" if config.API_DOCS else None,
+    openapi_url="/openapi.json" if config.API_DOCS else None,
 )
 
 # what still answers while the site is closed: the admin panel, the status check the app polls, the catalog, docs

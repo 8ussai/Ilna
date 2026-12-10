@@ -199,6 +199,10 @@ EMAIL_SENDS_PER_IP = 20
 ACCOUNT_LOGIN_FAILURES = 10
 ACCOUNT_LOGIN_WINDOW_SEC = 15 * 60
 
+# the API docs (/docs, /redoc, /openapi.json) list every endpoint, the admin ones too, so they're off unless
+# .env turns them on with API_DOCS=1; on for development, off on the public server
+API_DOCS = os.getenv("API_DOCS", "").strip().lower() in ("1", "true", "yes")
+
 # the one admin logs in at /admin with a code sent to this address; set in .env
 ADMIN_EMAIL = (os.getenv("ADMIN_EMAIL") or "").strip().lower()
 # an admin login lasts this long, then a new code is needed
