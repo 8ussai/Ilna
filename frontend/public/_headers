@@ -4,9 +4,10 @@
 #   style-src: Google Fonts' CSS, plus inline styles (the theme color's <style> and React style props)
 #   img-src: blob: for post pictures and uploads, https: for the favicons of saved links
 #   media-src, frame-src, object-src blob:: recordings and PDFs are fetched with the login and shown from blob: URLs
+#   static.cloudflareinsights.com and cloudflareinsights.com: the Web Analytics script Cloudflare adds to the page
 #   connect-src: the API; frame-ancestors 'none': no other site can put this one in a frame
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://api.ilna-academic.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://api.ilna-academic.com https://cloudflareinsights.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
