@@ -7,7 +7,9 @@
     lang = localStorage.getItem('ilna-lang');
     // the logged-in user's theme color, written by src/lib/accent.ts
     accentCss = localStorage.getItem('ilna-accent-css');
-  } catch (e) {}
+  } catch {
+    // storage may be blocked; the defaults below are used
+  }
   if (accentCss) {
     var style = document.createElement('style');
     style.id = 'ilna-accent';
