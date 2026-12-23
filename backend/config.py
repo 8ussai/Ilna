@@ -19,7 +19,11 @@ load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 os.environ.setdefault("HF_HOME", os.path.join(PROJECT_ROOT, "models"))
 
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./ilna.db"
+# where the database, uploads and search index are kept; empty means the project folder. The tests point it at a
+# temporary folder so they never touch the real data
+DATA_DIR = os.getenv("ILNA_DATA_DIR", "")
+
+SQLALCHEMY_DATABASE_URL = f"sqlite:///{os.path.join(DATA_DIR or '.', 'ilna.db')}"
 
 # signs login tokens; set in .env, never in code
 SECRET_KEY = os.getenv("SECRET_KEY")
@@ -33,11 +37,11 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
 # admin logins come from the emailed code, not a password; tokenUrl only labels the docs page
 admin_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="admin/verify-code", scheme_name="AdminLogin")
 
-UPLOAD_DIR = "uploads/courses"
+UPLOAD_DIR = os.path.join(DATA_DIR, "uploads/courses")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # pictures in blog posts, saved as WebP under random names (blog/post_images.py)
-POST_IMAGE_DIR = "uploads/posts"
+POST_IMAGE_DIR = os.path.join(DATA_DIR, "uploads/posts")
 os.makedirs(POST_IMAGE_DIR, exist_ok=True)
 MAX_POST_IMAGES = 4
 # per picture, as uploaded; matches frontend/src/components/Composer.tsx
@@ -49,7 +53,7 @@ POST_IMAGE_MAX_PIXELS = 50_000_000
 POST_IMAGE_MAX_FRAMES = 300
 POST_IMAGE_MAX_TOTAL_PIXELS = 400_000_000
 
-CHROMA_DB_DIR = "chroma_db"
+CHROMA_DB_DIR = os.path.join(DATA_DIR, "chroma_db")
 os.makedirs(CHROMA_DB_DIR, exist_ok=True)
 
 # the universities and majors offered at sign-up
