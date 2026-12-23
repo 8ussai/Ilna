@@ -1,0 +1,45 @@
+# Runs the tests on every push and pull request. See "Tests" in DEVELOPMENT.md.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # the server's Python (Ubuntu 24.04)
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-web.txt
+            requirements-dev.txt
+      # the tests replace the AI libraries, so the web packages are enough
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check backend tests
+      - run: ruff format --check backend tests
+      - run: python -m pytest
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

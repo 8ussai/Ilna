@@ -18,7 +18,7 @@ The AI models run locally. They use a GPU (CUDA) when there is one and fall back
 ## Getting started
 
 ### Requirements
-- Python 3.10+
+- Python 3.12 (what the server runs: Ubuntu 24.04's Python)
 - Node.js 20+
 - About 3 GB of disk space for the AI models, which download into `models/` on first use
 - A [Gemini API key](https://aistudio.google.com/apikey) for summaries and quizzes
@@ -32,6 +32,8 @@ venv\Scripts\activate          # Windows
 # source venv/bin/activate     # macOS / Linux
 pip install -r requirements.txt
 ```
+
+`requirements.txt` is the web packages (`requirements-web.txt`) plus the AI libraries.
 
 Copy `.env.example` to `.env` and fill it in:
 
@@ -73,6 +75,28 @@ Open http://localhost:5173.
 | `npm run dev` | Development server with hot reload |
 | `npm run build` | Type-checks and builds to `frontend/dist`, using the API URL in `.env.production` |
 | `npm run lint` | Runs oxlint |
+| `npm test` | Runs the frontend tests (vitest) |
+
+## Tests
+
+The backend tests are in `tests/`, and the frontend tests sit next to the code they test (`*.test.ts`).
+GitHub Actions runs both, with the frontend lint and build, on every push and pull request
+(`.github/workflows/tests.yml`).
+
+```bash
+venv\Scripts\pip install -r requirements-dev.txt    # pytest, httpx and ruff
+venv\Scripts\python.exe -m pytest                    # backend
+cd frontend && npm test                              # frontend
+```
+
+The backend tests never touch your data. `tests/conftest.py` points the app at a temporary folder
+(`ILNA_DATA_DIR`) before importing it, so each run gets its own database and upload folders, emptied before
+every test. It also replaces the AI libraries with stand-ins, the mail server with a list the tests read the
+codes from, and the AI job lines with a list of what would have been queued. So the tests need only the web
+packages (`requirements-web.txt`), no models, no `.env` and no internet, and they take seconds.
+
+Helpers for writing a test are in `tests/helpers.py`: the `make_user` fixture makes a student who can log in
+with `PASSWORD`, `auth(user)` gives the headers that log a request in as them, and `admin_auth()` the admin's.
 
 ## Configuration
 
@@ -130,6 +154,7 @@ frontend/src/
   hooks/                 shared React hooks (autosave, polling, unread count)
   lib/                   small helpers: dates, sizes, links, routes, theme color, catalog names
   locales/               English and Arabic text
+tests/                   backend tests (pytest); see Tests above
 deploy/              free hosting on an Oracle Cloud VM: setup, update and backup scripts, and the guide
 ```
 
