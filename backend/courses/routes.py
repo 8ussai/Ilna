@@ -1,3 +1,4 @@
+import logging
 import math
 import mimetypes
 import os
@@ -75,6 +76,7 @@ from backend.courses.transcription import queue_transcription
 from backend.database import get_db
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def course_fields(course: Course, is_owner: bool, member: Optional[CourseMember] = None) -> dict:
@@ -421,10 +423,12 @@ def upload_course_material(
                 if size_bytes > allowed:
                     break
                 buffer.write(chunk)
-    except Exception as e:
+    except OSError:
+        # the reason goes to the server log only; the browser isn't told about the server's disks
+        logger.exception("Couldn't save an upload to %s", file_path)
         if os.path.exists(file_path):
             os.remove(file_path)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Could not save file: {str(e)}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not save file.")
 
     if size_bytes > allowed:
         os.remove(file_path)

@@ -223,8 +223,9 @@ def _audio_length(file_path: str):
         with av.open(file_path) as container:
             if container.duration:
                 return round(container.duration / av.time_base, 2)
-    except Exception:
-        pass
+    except (av.error.FFmpegError, OSError) as e:
+        # the length is only a size estimate for the job queue, so an unreadable header isn't an error
+        print(f"[Transcribe] Couldn't read the length of {file_path}: {e}")
     return None
 
 

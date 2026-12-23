@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from cryptography.fernet import Fernet, InvalidToken
-from jose import jwt
+from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from backend.config import (
@@ -114,7 +114,7 @@ def create_maintenance_bypass_token(user_id: int, expires_at: datetime) -> str:
 def is_maintenance_bypass(token: str) -> bool:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except Exception:
+    except JWTError:
         return False
     return payload.get(MAINTENANCE_BYPASS) is True
 
