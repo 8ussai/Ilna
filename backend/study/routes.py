@@ -8,6 +8,7 @@ from backend.accounts.models import User
 from backend.accounts.usage import study_limit, study_usage
 from backend.config import NOTE_NAME_CHARS
 from backend.core.dependencies import get_current_user
+from backend.core.errors import found_or_404, not_found
 from backend.courses.models import Course, CourseMaterial, CourseNote
 from backend.courses.sharing import get_owned_course, get_viewable_course
 from backend.database import get_db
@@ -37,12 +38,7 @@ def _get_item(db: Session, course: Course, item_id: int) -> StudyItem:
         .filter(StudyItem.id == item_id, StudyItem.course_id == course.id)
         .first()
     )
-    if not item:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Summary or quiz with id {item_id} not found in this course.",
-        )
-    return item
+    return found_or_404(item, f"Summary or quiz with id {item_id} not found in this course.")
 
 
 # the item's stored content, by language
@@ -313,7 +309,7 @@ def _get_quiz(db: Session, course_id: int, item_id: int, user: User) -> StudyIte
     course, _ = get_viewable_course(db, course_id, user)
     item = _get_item(db, course, item_id)
     if item.kind != StudyKind.quiz.value:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Only quizzes have attempts.")
+        raise not_found("Only quizzes have attempts.")
     return item
 
 

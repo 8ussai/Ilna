@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from backend.accounts.models import User
 from backend.core.dependencies import get_current_user
+from backend.core.errors import found_or_404, not_found
 from backend.courses.models import (
     Course,
     CourseMember,
@@ -66,7 +67,7 @@ def _reachable_course(db: Session, course_id: int, user: User) -> Course:
     doesn't exist, so private courses can't be found."""
     course = db.get(Course, course_id)
     if course is None or not is_covered(db, course, user):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found.")
+        raise not_found("Course not found.")
     return course
 
 
@@ -94,7 +95,7 @@ def find_course_by_code(
     the same 404 as a wrong code."""
     course = db.query(Course).filter(Course.share_code == normalize_code(code)).first()
     if course is None or not is_covered(db, course, current_user):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No course with this ID.")
+        raise not_found("No course with this ID.")
     return _preview(db, course, current_user)
 
 
@@ -107,8 +108,7 @@ def get_public_courses_of(
     """A student's public courses, newest first, for their profile card. Private courses never show,
     even ones shared with the viewer."""
     owner = findable_users(db.query(User)).filter(User.username == username.lower()).first()
-    if owner is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    owner = found_or_404(owner, "User not found.")
     courses = (
         db.query(Course)
         .filter(Course.user_id == owner.id, Course.is_public.is_(True))
@@ -223,7 +223,7 @@ def _wanted_shares(db: Session, course: Course, owner: User, data: SharingApply)
             or recipient.is_banned
             or not recipient.is_verified
         ):
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+            raise not_found("User not found.")
         shares.append(CourseShare(course_id=course.id, target_type=ShareTarget.user.value, target=str(user_id)))
     return shares
 

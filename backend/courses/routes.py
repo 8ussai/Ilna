@@ -24,6 +24,7 @@ from backend.config import (
     UPLOAD_DIR,
 )
 from backend.core.dependencies import get_current_user
+from backend.core.errors import found_or_404, not_found
 from backend.core.files import remove_files
 from backend.courses.embeddings import (
     delete_course_vectors,
@@ -96,13 +97,7 @@ def course_fields(course: Course, is_owner: bool, member: Optional[CourseMember]
 def _get_course_item(db: Session, model, item_id: int, course: Course, label: str):
     """A material, note or link of the course; 404 when it belongs to another course."""
     item = db.query(model).filter(model.id == item_id, model.course_id == course.id).first()
-
-    if not item:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"{label} with id {item_id} not found in this course."
-        )
-
-    return item
+    return found_or_404(item, f"{label} with id {item_id} not found in this course.")
 
 
 # sets only the fields the client sent
@@ -469,7 +464,7 @@ def download_course_material(
     material = _get_course_item(db, CourseMaterial, material_id, course, "Material")
 
     if not os.path.isfile(material.file_path):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This file is missing from storage.")
+        raise not_found("This file is missing from storage.")
 
     # the stored file keeps the real extension even after the material is renamed
     extension = os.path.splitext(material.file_path)[1]
@@ -532,7 +527,7 @@ def _get_transcript(db: Session, course_id: int, material_id: int, user: User, o
     material = _get_course_item(db, CourseMaterial, material_id, course, "Material")
 
     if material.transcript is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Only recordings have a transcript.")
+        raise not_found("Only recordings have a transcript.")
 
     return material.transcript
 

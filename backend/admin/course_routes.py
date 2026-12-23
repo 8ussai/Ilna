@@ -2,7 +2,7 @@ import json
 import mimetypes
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -20,6 +20,7 @@ from backend.admin.schemas import (
     ReasonRequest,
 )
 from backend.core.dependencies import get_admin
+from backend.core.errors import not_found
 from backend.core.files import remove_files
 from backend.courses.embeddings import delete_course_vectors, remove_vectors
 from backend.courses.models import Course, CourseMaterial, CourseMember
@@ -57,7 +58,7 @@ def _course_out(db: Session, course: Course, counts: dict) -> AdminCourseOut:
 def _public_course(db: Session, course_id: int) -> Course:
     course = db.get(Course, course_id)
     if course is None or not course.is_public:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Public course not found")
+        raise not_found("Public course not found")
     return course
 
 
@@ -106,7 +107,7 @@ def get_public_course_file(course_id: int, material_id: int, db: Session = Depen
         db.query(CourseMaterial).filter(CourseMaterial.id == material_id, CourseMaterial.course_id == course.id).first()
     )
     if material is None or not os.path.isfile(material.file_path):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+        raise not_found("File not found")
     media_type = material.mime_type or mimetypes.guess_type(material.file_path)[0] or "application/octet-stream"
     return FileResponse(
         material.file_path, media_type=media_type, filename=material.file_name, content_disposition_type="inline"

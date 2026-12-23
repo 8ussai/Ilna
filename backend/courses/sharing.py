@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from backend.accounts.models import User
 from backend.accounts.usage import course_limit
+from backend.core.errors import not_found
 from backend.courses.models import (
     Course,
     CourseMember,
@@ -98,7 +99,7 @@ def membership(db: Session, course: Course, user: User) -> Optional[CourseMember
 
 # the 404 for a course the user can't see
 def _not_found(course_id: int) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Course with id {course_id} not found.")
+    return not_found(f"Course with id {course_id} not found.")
 
 
 def get_viewable_course(db: Session, course_id: int, user: User) -> tuple[Course, bool]:

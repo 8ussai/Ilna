@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 
 from backend.admin.schemas import (
@@ -9,6 +9,7 @@ from backend.admin.schemas import (
 )
 from backend.contact.models import ContactMessage
 from backend.core.dependencies import get_admin
+from backend.core.errors import found_or_404
 from backend.database import get_db, utc_now
 
 router = APIRouter()
@@ -47,9 +48,7 @@ def count_contact_messages(db: Session = Depends(get_db)):
 # marks a contact message handled, or open again
 @router.post("/contact/{message_id}/handled", response_model=AdminContactOut, dependencies=[Depends(get_admin)])
 def mark_contact_handled(message_id: int, data: HandledRequest, db: Session = Depends(get_db)):
-    message = db.query(ContactMessage).filter(ContactMessage.id == message_id).first()
-    if not message:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+    message = found_or_404(db.get(ContactMessage, message_id), "Message not found")
     message.handled_at = utc_now() if data.handled else None
     db.commit()
     db.refresh(message)

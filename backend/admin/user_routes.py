@@ -29,6 +29,7 @@ from backend.core.email import (
     send_suspended_email,
     smtp_configured,
 )
+from backend.core.errors import found_or_404
 from backend.core.security import (
     decrypt_secret,
     encrypt_secret,
@@ -49,9 +50,7 @@ logger = logging.getLogger(__name__)
 # a student by id (never the hidden admin account), or 404
 def _get_student(db: Session, user_id: int) -> User:
     user = db.query(User).filter(User.id == user_id, User.is_system.is_(False)).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    return user
+    return found_or_404(user, "User not found")
 
 
 def _email_quietly(send, *args) -> None:

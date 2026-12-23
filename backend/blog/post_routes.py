@@ -37,6 +37,7 @@ from backend.blog.schemas import (
 from backend.blog.votes import check_vote_dir, toggle_vote
 from backend.config import HOT_REPLY_WEIGHT, MAX_POST_IMAGES
 from backend.core.dependencies import get_current_user, get_full_user
+from backend.core.errors import found_or_404, not_found
 from backend.core.files import remove_files
 from backend.database import get_db, utc_now
 from backend.notifications.service import NotificationType, sync_vote_notification
@@ -91,6 +92,11 @@ def can_see_post(post: Post, user: User) -> bool:
     if post.scope == PostScope.general.value:
         return True
     return getattr(post, post.scope) == getattr(user, post.scope)
+
+
+# a post by id, or 404
+def get_post_or_404(db: Session, post_id: int) -> Post:
+    return found_or_404(db.get(Post, post_id), f"Post {post_id} not found.")
 
 
 def _scope_filter(query, scope: PostScope, user: User):
@@ -240,13 +246,7 @@ def get_post(
 ):
     query, _, _ = _posts_with_counts(db, current_user)
     result = query.filter(Post.id == post_id).group_by(Post.id).first()
-    if not result:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Post {post_id} not found.",
-        )
-
-    post, votes, mine, replies = result
+    post, votes, mine, replies = found_or_404(result, f"Post {post_id} not found.")
     if not can_see_post(post, current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -264,9 +264,7 @@ def switch_post_anonymity(
     current_user: User = Depends(get_full_user),
 ):
     """The author's one switch between anonymous and named, after posting."""
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post {post_id} not found.")
+    post = get_post_or_404(db, post_id)
     if post.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You can only change your own posts.")
     if post.anonymity_switched:
@@ -290,12 +288,7 @@ def delete_post(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Post {post_id} not found.",
-        )
+    post = get_post_or_404(db, post_id)
 
     if post.user_id != current_user.id:
         raise HTTPException(
@@ -320,7 +313,7 @@ def get_post_image(
     image = db.query(PostImage).filter(PostImage.id == image_id, PostImage.post_id == post_id).first()
     post = db.get(Post, post_id) if image else None
     if not image or not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Picture not found.")
+        raise not_found("Picture not found.")
     if not can_see_post(post, current_user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This post is outside your blogs.")
     # pictures never change, so the browser may keep its copy; "private" keeps shared caches from storing it
@@ -340,13 +333,7 @@ def vote_post(
     if error := check_vote_dir(vote_dir):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=error)
 
-    # make sure the post exists
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if not post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Post {post_id} not found.",
-        )
+    post = get_post_or_404(db, post_id)
 
     # same rule as reading: you can only vote in blogs you can see
     if not can_see_post(post, current_user):

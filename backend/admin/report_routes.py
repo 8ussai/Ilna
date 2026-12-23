@@ -1,6 +1,6 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session, joinedload
 
 from backend.admin.models import AdminLog
@@ -13,6 +13,7 @@ from backend.admin.schemas import (
 )
 from backend.blog.models import Report
 from backend.core.dependencies import get_admin
+from backend.core.errors import not_found
 from backend.database import get_db, utc_now
 
 router = APIRouter()
@@ -83,7 +84,7 @@ def dismiss_reports(data: ReportTarget, db: Session = Depends(get_db)):
     column = Report.post_id if data.target_type == "post" else Report.reply_id
     reports = db.query(Report).filter(column == data.target_id, Report.status == "open").all()
     if not reports:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No open reports on that")
+        raise not_found("No open reports on that")
 
     now = utc_now()
     for report in reports:

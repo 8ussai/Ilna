@@ -7,6 +7,7 @@ from backend.accounts.models import User
 from backend.accounts.usage import friend_limit
 from backend.config import USER_SEARCH_LIMIT
 from backend.core.dependencies import get_current_user, get_full_user
+from backend.core.errors import found_or_404
 from backend.database import get_db
 from backend.friends.models import Friend
 from backend.friends.schemas import FriendList, PublicProfile
@@ -96,8 +97,7 @@ def get_profile(
 ):
     """The card shown when an author's name is clicked."""
     user = findable_users(db.query(User)).filter(User.username == username.lower()).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    user = found_or_404(user, "User not found.")
     is_friend = db.get(Friend, (current_user.id, user.id)) is not None
     return _profile(user, is_friend, is_self=user.id == current_user.id)
 
@@ -137,9 +137,7 @@ def add_friend(
     someone over it (premium turned off) keeps their list but can't add more."""
     if user_id == current_user.id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You can't add yourself.")
-    user = findable_users(db.query(User)).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    user = found_or_404(findable_users(db.query(User)).filter(User.id == user_id).first(), "User not found.")
     if db.get(Friend, (current_user.id, user_id)) is not None:
         return _profile(user, True)
 

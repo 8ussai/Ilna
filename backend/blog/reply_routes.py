@@ -9,7 +9,7 @@ from backend.blog.anonymity import (
     thread_anon_numbers,
 )
 from backend.blog.models import Post, Reply, ReplyVote
-from backend.blog.post_routes import can_see_post
+from backend.blog.post_routes import can_see_post, get_post_or_404
 from backend.blog.reply_removal import remove_reply
 from backend.blog.schemas import (
     AnonymitySwitch,
@@ -20,6 +20,7 @@ from backend.blog.schemas import (
 )
 from backend.blog.votes import check_vote_dir, toggle_vote
 from backend.core.dependencies import get_current_user, get_full_user
+from backend.core.errors import found_or_404
 from backend.database import get_db
 from backend.notifications.service import (
     NotificationType,
@@ -61,9 +62,7 @@ def _map_to_reply_out(
 
 # a post the user can see, or 404/403
 def _get_visible_post(db: Session, post_id: int, user: User) -> Post:
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post {post_id} not found.")
+    post = get_post_or_404(db, post_id)
     if not can_see_post(post, user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This post is outside your blogs.")
     return post
@@ -71,10 +70,7 @@ def _get_visible_post(db: Session, post_id: int, user: User) -> Post:
 
 # a reply by id, or 404
 def _get_reply(db: Session, reply_id: int) -> Reply:
-    reply = db.query(Reply).filter(Reply.id == reply_id).first()
-    if not reply:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Reply {reply_id} not found.")
-    return reply
+    return found_or_404(db.get(Reply, reply_id), f"Reply {reply_id} not found.")
 
 
 @router.get("/posts/{post_id}/replies", response_model=list[ReplyOut])
