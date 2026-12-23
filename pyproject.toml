@@ -6,3 +6,8 @@ extend-exclude = ["backend/migrations/versions"]
 [tool.ruff.lint]
 # pyflakes (unused or undefined names) and sorted imports
 select = ["F", "I"]
+
+[tool.pytest.ini_options]
+# `venv\Scripts\python.exe -m pytest` from the project folder; see DEVELOPMENT.md
+testpaths = ["tests"]
+pythonpath = ["."]

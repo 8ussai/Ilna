@@ -1,0 +1,15 @@
+# The web app's packages. Enough to run the tests, which replace the AI libraries (tests/conftest.py).
+fastapi
+uvicorn
+sqlalchemy
+alembic
+pydantic
+passlib[bcrypt]
+bcrypt==4.0.1  # passlib 1.7.4 breaks on bcrypt 4.1+ (hashing raises ValueError)
+python-multipart
+email-validator
+python-jose[cryptography]
+python-dotenv
+pillow
+psutil
+av<17  # faster-whisper 1.2.1 passes metadata_errors to av.open(), which PyAV 17 removed
