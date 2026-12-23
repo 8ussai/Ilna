@@ -8,6 +8,7 @@ from backend.accounts.models import User
 from backend.admin.models import AdminLog
 from backend.config import MAINTENANCE_MAX_WINDOW
 from backend.core.dependencies import get_admin
+from backend.core.errors import found_or_404
 from backend.core.security import create_maintenance_bypass_token
 from backend.core.session_cookie import set_login_cookie
 from backend.database import get_db, utc_now
@@ -86,8 +87,7 @@ def enter_as_test_user(user_id: int, response: Response, db: Session = Depends(g
             status_code=status.HTTP_400_BAD_REQUEST, detail="The site isn't closed or scheduled to close."
         )
     user = db.query(User).filter(User.id == user_id, User.is_test.is_(True)).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test user not found")
+    user = found_or_404(user, "Test user not found")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This test user is turned off.")
 

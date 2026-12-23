@@ -66,6 +66,12 @@ def _map_notification(n: Notification, anon_numbers: dict[tuple[int, int], int])
         is_read=n.is_read,
         created_at=n.created_at,
     )
+    _fill_in_by_type(out, n)
+    return out
+
+
+# the preview, reason, ref and links each kind of notification shows
+def _fill_in_by_type(out: NotificationOut, n: Notification) -> None:
     if n.type in (NotificationType.post_removed.value, NotificationType.reply_removed.value):
         # what was removed is gone, so the notice carries its own text (see notify_removal)
         data = json.loads(n.message or "{}")
@@ -89,7 +95,6 @@ def _map_notification(n: Notification, anon_numbers: dict[tuple[int, int], int])
         out.ref = data.get("ref")
     else:
         out.preview = (n.reply.content if n.reply else n.post.content)[:NOTIFICATION_PREVIEW_CHARS]
-    return out
 
 
 # how many notifications are unread, for the badge

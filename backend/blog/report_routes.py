@@ -7,10 +7,11 @@ from sqlalchemy.orm import Session
 
 from backend.accounts.models import User
 from backend.blog.models import Post, Reply, Report
-from backend.blog.post_routes import can_see_post
+from backend.blog.post_routes import can_see_post, get_post_or_404
 from backend.blog.schemas import ReportCreate
 from backend.config import REPORTS_PER_HOUR
 from backend.core.dependencies import get_current_user
+from backend.core.errors import not_found
 from backend.database import get_db, utc_now
 
 router = APIRouter()
@@ -61,9 +62,7 @@ def report_post(
     current_user: User = Depends(get_current_user),
 ):
     """Flags a post for the admin. The author is never told who reported it."""
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post {post_id} not found.")
+    post = get_post_or_404(db, post_id)
     _check_can_report(db, current_user, post, post.author)
     if db.query(Report).filter(Report.reporter_id == current_user.id, Report.post_id == post.id).first():
         raise _already_reported()
@@ -82,7 +81,7 @@ def report_reply(
 ):
     reply = db.query(Reply).filter(Reply.id == reply_id).first()
     if not reply or reply.is_deleted:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Reply {reply_id} not found.")
+        raise not_found(f"Reply {reply_id} not found.")
     _check_can_report(db, current_user, reply.post, reply.author)
     if db.query(Report).filter(Report.reporter_id == current_user.id, Report.reply_id == reply.id).first():
         raise _already_reported()

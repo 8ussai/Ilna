@@ -180,7 +180,6 @@ def test_premium_gets_more_storage(client, make_user, monkeypatch):
     assert upload(client, premium, course["id"]).status_code == 201
 
 
-@pytest.mark.xfail(strict=True, reason="the upload route still sends str(e); fixed in the Clean Code refactor")
 def test_a_failed_save_doesnt_tell_the_browser_why(client, owner, course, monkeypatch):
     # a disk error while saving must not send the server's details to the browser
     def broken_open(*args, **kwargs):

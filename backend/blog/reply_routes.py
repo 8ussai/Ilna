@@ -9,7 +9,7 @@ from backend.blog.anonymity import (
     thread_anon_numbers,
 )
 from backend.blog.models import Post, Reply, ReplyVote
-from backend.blog.post_routes import can_see_post
+from backend.blog.post_routes import can_see_post, get_post_or_404
 from backend.blog.reply_removal import remove_reply
 from backend.blog.schemas import (
     AnonymitySwitch,
@@ -18,13 +18,12 @@ from backend.blog.schemas import (
     ReplyCreate,
     ReplyOut,
 )
-from backend.blog.votes import check_vote_dir, toggle_vote
+from backend.blog.votes import cast_vote, require_valid_vote, vote_target
 from backend.core.dependencies import get_current_user, get_full_user
+from backend.core.errors import found_or_404
 from backend.database import get_db
 from backend.notifications.service import (
-    NotificationType,
     notify_new_reply,
-    sync_vote_notification,
 )
 
 router = APIRouter()
@@ -61,9 +60,7 @@ def _map_to_reply_out(
 
 # a post the user can see, or 404/403
 def _get_visible_post(db: Session, post_id: int, user: User) -> Post:
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post {post_id} not found.")
+    post = get_post_or_404(db, post_id)
     if not can_see_post(post, user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This post is outside your blogs.")
     return post
@@ -71,10 +68,7 @@ def _get_visible_post(db: Session, post_id: int, user: User) -> Post:
 
 # a reply by id, or 404
 def _get_reply(db: Session, reply_id: int) -> Reply:
-    reply = db.query(Reply).filter(Reply.id == reply_id).first()
-    if not reply:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Reply {reply_id} not found.")
-    return reply
+    return found_or_404(db.get(Reply, reply_id), f"Reply {reply_id} not found.")
 
 
 @router.get("/posts/{post_id}/replies", response_model=list[ReplyOut])
@@ -201,40 +195,10 @@ def vote_reply(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_full_user),
 ):
-    vote_dir = vote_action.vote_dir
-
-    if error := check_vote_dir(vote_dir):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=error)
-
+    require_valid_vote(vote_action.vote_dir)
     reply = _get_reply(db, reply_id)
     _get_visible_post(db, reply.post_id, current_user)
 
     if reply.is_deleted:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You can't vote on a deleted reply.")
-
-    existing_vote = (
-        db.query(ReplyVote).filter(ReplyVote.reply_id == reply_id, ReplyVote.user_id == current_user.id).first()
-    )
-
-    message, my_vote = toggle_vote(
-        db,
-        existing_vote,
-        vote_dir,
-        lambda: ReplyVote(reply_id=reply_id, user_id=current_user.id, vote_dir=vote_dir),
-    )
-    sync_vote_notification(
-        db,
-        owner_id=reply.user_id,
-        actor_id=current_user.id,
-        type=NotificationType.reply_vote,
-        post_id=reply.post_id,
-        reply_id=reply_id,
-        vote_dir=my_vote,
-    )
-    db.commit()
-
-    votes_count = (
-        db.query(func.coalesce(func.sum(ReplyVote.vote_dir), 0)).filter(ReplyVote.reply_id == reply_id).scalar()
-    )
-
-    return PostVoteResult(message=message, vote_dir=my_vote, votes_count=votes_count)
+    return cast_vote(db, current_user, vote_action.vote_dir, vote_target(reply))

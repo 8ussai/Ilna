@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 
 import { ADMIN_USERS_PAGE, endMaintenance, fetchAdminUsers, scheduleMaintenance } from '../../api/admin'
 import type { AdminUser } from '../../api/admin'
@@ -37,12 +38,8 @@ function fromLocalInput(value: string): Date | null {
 
 // the Maintenance section: close the site for a while, or open it again
 export function AdminMaintenance({ maintenance }: { maintenance: AdminMaintenanceState }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { status, serverNow, setStatus } = maintenance
-  const messageId = useId()
-  const startId = useId()
-  const endId = useId()
-
   const isOn = status?.state === 'on'
   const hasWindow = status?.state === 'on' || status?.state === 'scheduled'
 
@@ -54,7 +51,6 @@ export function AdminMaintenance({ maintenance }: { maintenance: AdminMaintenanc
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [confirmEnd, setConfirmEnd] = useState(false)
   const filledFrom = useRef<string | null>(null)
 
   // the form starts from the saved window, once per window, so a poll doesn't wipe what's being typed
@@ -115,19 +111,20 @@ export function AdminMaintenance({ maintenance }: { maintenance: AdminMaintenanc
     }
   }
 
-  // opens the site again now
-  async function onEnd() {
+  // opens the site again now; true when it worked
+  async function onEnd(): Promise<boolean> {
     setBusy(true)
     setError('')
     try {
       const wasOn = isOn
       setStatus(await endMaintenance())
       filledFrom.current = null
-      setConfirmEnd(false)
       setMessage('')
       setNotice(wasOn ? t('admin.maintenance.openedNotice') : t('admin.maintenance.cancelledNotice'))
+      return true
     } catch (err) {
       setError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('errors.generic'))
+      return false
     } finally {
       setBusy(false)
     }
@@ -139,48 +136,9 @@ export function AdminMaintenance({ maintenance }: { maintenance: AdminMaintenanc
     setEndAt(toLocalInput(new Date(base.getTime() + ms)))
   }
 
-  let summary = t('admin.maintenance.stateOff')
-  if (status?.state === 'scheduled' && status.starts_at && status.ends_at) {
-    const startsAt = parseServerDate(status.starts_at)
-    summary = t('admin.maintenance.stateScheduled', {
-      from: formatDateTime(startsAt, i18n.language),
-      to: formatDateTime(parseServerDate(status.ends_at), i18n.language),
-      when: formatRelative(startsAt, i18n.language, new Date(serverNow())),
-    })
-  } else if (status?.state === 'on' && status.ends_at) {
-    const endsAt = parseServerDate(status.ends_at)
-    summary = t('admin.maintenance.stateOn', {
-      to: formatDateTime(endsAt, i18n.language),
-      when: formatRelative(endsAt, i18n.language, new Date(serverNow())),
-    })
-  }
-
   return (
     <section className="space-y-6">
-      <div
-        className={`rounded-2xl border p-4 ${isOn ? 'border-danger/50 bg-danger/5' : hasWindow ? 'border-accent/50 bg-accent/5' : 'border-line bg-card'}`}
-      >
-        <p className="font-medium">{status ? summary : t('feed.loading')}</p>
-        {hasWindow && (
-          <div className="mt-3">
-            {confirmEnd ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm">{isOn ? t('admin.maintenance.endConfirmText') : t('admin.maintenance.cancelConfirmText')}</p>
-                <button type="button" onClick={() => setConfirmEnd(false)} className={secondaryButtonInline}>
-                  {t('admin.cancel')}
-                </button>
-                <button type="button" onClick={onEnd} disabled={busy} className={dangerButtonInline}>
-                  {isOn ? t('admin.maintenance.endNow') : t('admin.maintenance.cancelSchedule')}
-                </button>
-              </div>
-            ) : (
-              <button type="button" onClick={() => setConfirmEnd(true)} className={smallSecondaryButton}>
-                {isOn ? t('admin.maintenance.endNow') : t('admin.maintenance.cancelSchedule')}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <StatusCard status={status} serverNow={serverNow} busy={busy} onEnd={onEnd} />
 
       {notice && (
         <p role="status" className="rounded-xl border border-line bg-card shadow-soft px-4 py-3 text-sm">
@@ -194,89 +152,18 @@ export function AdminMaintenance({ maintenance }: { maintenance: AdminMaintenanc
             {hasWindow ? t('admin.maintenance.editTitle') : t('admin.maintenance.newTitle')}
           </h2>
 
-          <div>
-            <label htmlFor={messageId} className="mb-1.5 block text-sm font-medium">
-              {t('admin.maintenance.message')}
-            </label>
-            <textarea
-              id={messageId}
-              value={message}
-              maxLength={MESSAGE_MAX}
-              rows={4}
-              dir="auto"
-              placeholder={t('admin.maintenance.messagePlaceholder')}
-              onChange={(e) => setMessage(e.target.value)}
-              aria-invalid={show('message') ? true : undefined}
-              aria-describedby={show('message') ? `${messageId}-err` : `${messageId}-hint`}
-              className={`${controlClass} h-auto resize-y py-2.5 ${show('message') ? 'border-danger' : ''}`}
-            />
-            <FieldMessage
-              id={messageId}
-              error={show('message')}
-              hint={t('settings.contact.counter', { count: message.length, max: MESSAGE_MAX })}
-            />
-          </div>
+          <MessageField value={message} onChange={setMessage} error={show('message')} />
 
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">{t('admin.maintenance.start')}</legend>
-            {isOn ? (
-              <p className="text-sm text-muted">
-                {t('admin.maintenance.closedSince', {
-                  time: status?.starts_at ? formatDateTime(parseServerDate(status.starts_at), i18n.language) : '',
-                })}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="radio" name="start" checked={startNow} onChange={() => setStartNow(true)} className="accent-accent" />
-                  {t('admin.maintenance.startNow')}
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="radio" name="start" checked={!startNow} onChange={() => setStartNow(false)} className="accent-accent" />
-                  {t('admin.maintenance.startLater')}
-                </label>
-                {!startNow && (
-                  <div>
-                    <label htmlFor={startId} className="sr-only">
-                      {t('admin.maintenance.startLater')}
-                    </label>
-                    <input
-                      id={startId}
-                      type="datetime-local"
-                      value={startAt}
-                      onChange={(e) => setStartAt(e.target.value)}
-                      aria-invalid={show('start') ? true : undefined}
-                      className={`${controlClass} ${show('start') ? 'border-danger' : ''}`}
-                    />
-                    <FieldMessage id={startId} error={show('start')} />
-                  </div>
-                )}
-              </div>
-            )}
-          </fieldset>
+          <StartFields
+            closedSince={isOn ? (status?.starts_at ?? '') : null}
+            startNow={startNow}
+            onStartNowChange={setStartNow}
+            startAt={startAt}
+            onStartAtChange={setStartAt}
+            error={show('start')}
+          />
 
-          <div>
-            <label htmlFor={endId} className="mb-1.5 block text-sm font-medium">
-              {t('admin.maintenance.end')}
-            </label>
-            <input
-              id={endId}
-              type="datetime-local"
-              value={endAt}
-              onChange={(e) => setEndAt(e.target.value)}
-              aria-invalid={show('end') ? true : undefined}
-              aria-describedby={show('end') ? `${endId}-err` : `${endId}-hint`}
-              className={`${controlClass} ${show('end') ? 'border-danger' : ''}`}
-            />
-            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t('admin.maintenance.quick')}>
-              {QUICK_ENDS.map((quick) => (
-                <button key={quick.key} type="button" onClick={() => quickEnd(quick.ms)} className={smallSecondaryButton}>
-                  {t(`admin.maintenance.quickEnds.${quick.key}`)}
-                </button>
-              ))}
-            </div>
-            <FieldMessage id={endId} error={show('end')} hint={t('admin.maintenance.endHint')} />
-          </div>
+          <EndField value={endAt} onChange={setEndAt} onQuickEnd={quickEnd} error={show('end')} />
 
           {error && (
             <p role="alert" className="text-sm text-danger">
@@ -309,6 +196,200 @@ export function AdminMaintenance({ maintenance }: { maintenance: AdminMaintenanc
 
       <TestUserEntry enabled={hasWindow} />
     </section>
+  )
+}
+
+// what the site is set to now: open, closing at some time, or closed until some time
+function maintenanceSummary(status: NonNullable<AdminMaintenanceState['status']>, serverNow: () => number, t: TFunction, language: string) {
+  if (status.state === 'scheduled' && status.starts_at && status.ends_at) {
+    const startsAt = parseServerDate(status.starts_at)
+    return t('admin.maintenance.stateScheduled', {
+      from: formatDateTime(startsAt, language),
+      to: formatDateTime(parseServerDate(status.ends_at), language),
+      when: formatRelative(startsAt, language, new Date(serverNow())),
+    })
+  }
+  if (status.state === 'on' && status.ends_at) {
+    const endsAt = parseServerDate(status.ends_at)
+    return t('admin.maintenance.stateOn', {
+      to: formatDateTime(endsAt, language),
+      when: formatRelative(endsAt, language, new Date(serverNow())),
+    })
+  }
+  return t('admin.maintenance.stateOff')
+}
+
+// the current state, with End now (or Cancel for a scheduled window), which asks first
+function StatusCard({
+  status,
+  serverNow,
+  busy,
+  onEnd,
+}: {
+  status: AdminMaintenanceState['status']
+  serverNow: () => number
+  busy: boolean
+  onEnd: () => Promise<boolean>
+}) {
+  const { t, i18n } = useTranslation()
+  const [confirming, setConfirming] = useState(false)
+  const isOn = status?.state === 'on'
+  const hasWindow = status?.state === 'on' || status?.state === 'scheduled'
+  return (
+    <div
+      className={`rounded-2xl border p-4 ${isOn ? 'border-danger/50 bg-danger/5' : hasWindow ? 'border-accent/50 bg-accent/5' : 'border-line bg-card'}`}
+    >
+      <p className="font-medium">{status ? maintenanceSummary(status, serverNow, t, i18n.language) : t('feed.loading')}</p>
+      {hasWindow && (
+        <div className="mt-3">
+          {confirming ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm">{isOn ? t('admin.maintenance.endConfirmText') : t('admin.maintenance.cancelConfirmText')}</p>
+              <button type="button" onClick={() => setConfirming(false)} className={secondaryButtonInline}>
+                {t('admin.cancel')}
+              </button>
+              <button type="button" onClick={async () => (await onEnd()) && setConfirming(false)} disabled={busy} className={dangerButtonInline}>
+                {isOn ? t('admin.maintenance.endNow') : t('admin.maintenance.cancelSchedule')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirming(true)} className={smallSecondaryButton}>
+              {isOn ? t('admin.maintenance.endNow') : t('admin.maintenance.cancelSchedule')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// the message shown on the closed site
+function MessageField({ value, onChange, error }: { value: string; onChange: (value: string) => void; error?: string }) {
+  const { t } = useTranslation()
+  const messageId = useId()
+  return (
+    <div>
+      <label htmlFor={messageId} className="mb-1.5 block text-sm font-medium">
+        {t('admin.maintenance.message')}
+      </label>
+      <textarea
+        id={messageId}
+        value={value}
+        maxLength={MESSAGE_MAX}
+        rows={4}
+        dir="auto"
+        placeholder={t('admin.maintenance.messagePlaceholder')}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${messageId}-err` : `${messageId}-hint`}
+        className={`${controlClass} h-auto resize-y py-2.5 ${error ? 'border-danger' : ''}`}
+      />
+      <FieldMessage
+        id={messageId}
+        error={error}
+        hint={t('settings.contact.counter', { count: value.length, max: MESSAGE_MAX })}
+      />
+    </div>
+  )
+}
+
+// when the site closes: now or at a set time; once closed, since when
+function StartFields({
+  closedSince,
+  startNow,
+  onStartNowChange,
+  startAt,
+  onStartAtChange,
+  error,
+}: {
+  // when the site closed, or null while it's still open
+  closedSince: string | null
+  startNow: boolean
+  onStartNowChange: (startNow: boolean) => void
+  startAt: string
+  onStartAtChange: (value: string) => void
+  error?: string
+}) {
+  const { t, i18n } = useTranslation()
+  const startId = useId()
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{t('admin.maintenance.start')}</legend>
+      {closedSince !== null ? (
+        <p className="text-sm text-muted">
+          {t('admin.maintenance.closedSince', {
+            time: closedSince ? formatDateTime(parseServerDate(closedSince), i18n.language) : '',
+          })}
+        </p>
+      ) : (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name="start" checked={startNow} onChange={() => onStartNowChange(true)} className="accent-accent" />
+            {t('admin.maintenance.startNow')}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name="start" checked={!startNow} onChange={() => onStartNowChange(false)} className="accent-accent" />
+            {t('admin.maintenance.startLater')}
+          </label>
+          {!startNow && (
+            <div>
+              <label htmlFor={startId} className="sr-only">
+                {t('admin.maintenance.startLater')}
+              </label>
+              <input
+                id={startId}
+                type="datetime-local"
+                value={startAt}
+                onChange={(e) => onStartAtChange(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                className={`${controlClass} ${error ? 'border-danger' : ''}`}
+              />
+              <FieldMessage id={startId} error={error} />
+            </div>
+          )}
+        </div>
+      )}
+    </fieldset>
+  )
+}
+
+// when the site opens again, with quick choices counted from the start
+function EndField({
+  value,
+  onChange,
+  onQuickEnd,
+  error,
+}: {
+  value: string
+  onChange: (value: string) => void
+  onQuickEnd: (ms: number) => void
+  error?: string
+}) {
+  const { t } = useTranslation()
+  const endId = useId()
+  return (
+    <div>
+      <label htmlFor={endId} className="mb-1.5 block text-sm font-medium">
+        {t('admin.maintenance.end')}
+      </label>
+      <input
+        id={endId}
+        type="datetime-local"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${endId}-err` : `${endId}-hint`}
+        className={`${controlClass} ${error ? 'border-danger' : ''}`}
+      />
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t('admin.maintenance.quick')}>
+        {QUICK_ENDS.map((quick) => (
+          <button key={quick.key} type="button" onClick={() => onQuickEnd(quick.ms)} className={smallSecondaryButton}>
+            {t(`admin.maintenance.quickEnds.${quick.key}`)}
+          </button>
+        ))}
+      </div>
+      <FieldMessage id={endId} error={error} hint={t('admin.maintenance.endHint')} />
+    </div>
   )
 }
 

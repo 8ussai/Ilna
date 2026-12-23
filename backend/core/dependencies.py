@@ -32,39 +32,44 @@ def get_login_token(request: Request, _header: Optional[str] = Depends(oauth2_sc
     return token
 
 
-# the logged-in student from the token; refuses bad, old, admin, banned and turned-off logins
-def get_current_user(token: str = Depends(get_login_token), db: Session = Depends(get_db)) -> User:
-
-    credentials_exception = HTTPException(
+# the 401 for a login that's broken, expired or ended
+def _invalid_login() -> HTTPException:
+    return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired token",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
+
+def _student_token_payload(token: str) -> dict:
+    """The token's claims if it's a valid student login (with a numeric user id); 401 otherwise.
+    An admin login isn't a student login."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-
-        user_id: str = payload.get("sub")
-
-        # an admin login isn't a student login
-        if user_id is None or payload.get("scope") == ADMIN_SCOPE or not str(user_id).isdigit():
-            raise credentials_exception
-
     except JWTError:
-        raise credentials_exception
+        raise _invalid_login()
+    user_id = payload.get("sub")
+    if user_id is None or payload.get("scope") == ADMIN_SCOPE or not str(user_id).isdigit():
+        raise _invalid_login()
+    return payload
 
-    user = db.query(User).filter(User.id == int(user_id)).first()
+
+# the logged-in student from the token; refuses bad, old, admin, banned and turned-off logins
+def get_current_user(token: str = Depends(get_login_token), db: Session = Depends(get_db)) -> User:
+
+    payload = _student_token_payload(token)
+    user = db.query(User).filter(User.id == int(payload["sub"])).first()
 
     # the hidden admin account is never used as a student login
     if user is None or user.is_system:
-        raise credentials_exception
+        raise _invalid_login()
 
     # a login from before the last password change is over; tokens from before iat existed count as older
     if user.password_changed_at:
         changed = int(user.password_changed_at.replace(tzinfo=timezone.utc).timestamp())
         issued = payload.get("iat")
         if not isinstance(issued, (int, float)) or issued < changed:
-            raise credentials_exception
+            raise _invalid_login()
 
     # checked on every request, so a ban logs the student out right away; the app shows the suspended notice
     if user.is_banned:

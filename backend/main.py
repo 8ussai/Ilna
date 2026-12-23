@@ -54,28 +54,8 @@ def _requeue_unfinished_work():
     """Jobs live in memory, so work cut off by a restart is found again here and queued."""
     db = SessionLocal()
     try:
-        transcripts = (
-            db.query(MaterialTranscript.material_id)
-            .filter(MaterialTranscript.status.in_(["pending", "processing"]))
-            .order_by(MaterialTranscript.id)
-            .all()
-        )
-        # transcribed, but cut off (or failed) before it was indexed for AI
-        unindexed_transcripts = (
-            db.query(MaterialTranscript.material_id)
-            .join(CourseMaterial, CourseMaterial.id == MaterialTranscript.material_id)
-            .filter(MaterialTranscript.status == "done", CourseMaterial.is_rag_indexed.is_(False))
-            .order_by(MaterialTranscript.id)
-            .all()
-        )
-        notes = stale_note_ids(db)
+        transcripts, unindexed_transcripts, documents, notes = _unfinished_work(db)
         study_items = study_generator.requeue_unfinished(db)
-        documents = (
-            db.query(CourseMaterial.id)
-            .filter(CourseMaterial.kind == "document", CourseMaterial.is_rag_indexed.is_(False))
-            .order_by(CourseMaterial.id)
-            .all()
-        )
     finally:
         db.close()
 
@@ -94,6 +74,31 @@ def _requeue_unfinished_work():
         )
     if study_items:
         print(f"[Study] Re-queued {study_items} summaries and quizzes")
+
+
+def _unfinished_work(db):
+    """Recordings to transcribe, transcripts and documents to index, and notes to index again."""
+    transcripts = (
+        db.query(MaterialTranscript.material_id)
+        .filter(MaterialTranscript.status.in_(["pending", "processing"]))
+        .order_by(MaterialTranscript.id)
+        .all()
+    )
+    # transcribed, but cut off (or failed) before it was indexed for AI
+    unindexed_transcripts = (
+        db.query(MaterialTranscript.material_id)
+        .join(CourseMaterial, CourseMaterial.id == MaterialTranscript.material_id)
+        .filter(MaterialTranscript.status == "done", CourseMaterial.is_rag_indexed.is_(False))
+        .order_by(MaterialTranscript.id)
+        .all()
+    )
+    documents = (
+        db.query(CourseMaterial.id)
+        .filter(CourseMaterial.kind == "document", CourseMaterial.is_rag_indexed.is_(False))
+        .order_by(CourseMaterial.id)
+        .all()
+    )
+    return transcripts, unindexed_transcripts, documents, stale_note_ids(db)
 
 
 # on startup, queues work a restart cut off

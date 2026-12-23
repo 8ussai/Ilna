@@ -13,8 +13,10 @@ from backend.core.security import (
     decrypt_secret,
     encrypt_secret,
     generate_password,
+    is_maintenance_bypass,
 )
 from backend.courses.sharing import normalize_code
+from backend.courses.transcription import _audio_length
 
 
 class _FakeSession:
@@ -154,3 +156,17 @@ def test_check_doesnt_count_and_clear_forgets():
         rate_limit.check("test-key", 2, 60)
     rate_limit.clear("test-key")
     rate_limit.check("test-key", 2, 60)
+
+
+# --- reading untrusted input ---
+
+
+def test_a_broken_token_is_not_a_maintenance_bypass():
+    assert is_maintenance_bypass("not-a-token") is False
+
+
+def test_an_unreadable_recording_has_no_length(tmp_path):
+    not_audio = tmp_path / "lecture.mp3"
+    not_audio.write_bytes(b"this is not audio")
+    assert _audio_length(str(not_audio)) is None
+    assert _audio_length(str(tmp_path / "missing.mp3")) is None

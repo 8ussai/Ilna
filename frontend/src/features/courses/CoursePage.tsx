@@ -43,77 +43,11 @@ type CoursePageProps = {
 // a course: header, tabs for its files, links, recordings, notes, summaries and quizzes
 export function CoursePage({ courseId, section, studyItemId, onSectionChange, onBack }: CoursePageProps) {
   const { t } = useTranslation()
-  const [course, setCourse] = useState<CourseDetail | null>(null)
-  const [status, setStatus] = useState<Status>('loading')
-  const [reloadKey, setReloadKey] = useState(0)
+  const { course, setCourse, status, retry, studyItems, setStudyItems, studyLoaded } = useCourseData(courseId)
   const [editing, setEditing] = useState(false)
   const [sharingOpen, setSharingOpen] = useState(false)
-  const [studyItems, setStudyItems] = useState<StudyItemSummary[]>([])
-  const [studyLoaded, setStudyLoaded] = useState(false)
   // the summary or quiz being set up in the generate dialog
   const [generating, setGenerating] = useState<StudyKind | null>(null)
-
-  // its own request, so the course still opens if this one fails; the tab then just stays hidden
-  useEffect(() => {
-    let ignore = false
-    fetchStudyItems(courseId)
-      .then((items) => {
-        if (ignore) return
-        setStudyItems(items)
-        setStudyLoaded(true)
-      })
-      .catch(() => {
-        if (!ignore) setStudyLoaded(true)
-      })
-    return () => {
-      ignore = true
-    }
-  }, [courseId, reloadKey])
-
-  useEffect(() => {
-    let ignore = false
-    fetchCourse(courseId)
-      .then((detail) => {
-        if (ignore) return
-        setCourse(detail)
-        setStatus('ready')
-      })
-      .catch((err) => {
-        if (ignore) return
-        // someone else's course and a deleted one look the same
-        setStatus(err instanceof ApiError && (err.status === 403 || err.status === 404) ? 'unavailable' : 'error')
-      })
-    return () => {
-      ignore = true
-    }
-  }, [courseId, reloadKey])
-
-  const materials = course?.materials ?? []
-  const needsPolling = materials.some(isStillWorking)
-
-  // refresh indexing and transcription status while something is still in progress; a new upload restarts it
-  usePolling(
-    needsPolling,
-    async () => {
-      const fresh = await fetchMaterials(courseId)
-      const byId = new Map(fresh.map((m) => [m.id, m]))
-      // only update what's already shown; a just-finished upload may not be in this response yet
-      setCourse((current) => current && { ...current, materials: current.materials.map((m) => byId.get(m.id) ?? m) })
-    },
-    materials.length,
-  )
-
-  // and summaries or quizzes still being written or translated
-  usePolling(
-    studyItems.some(isStudyItemWorking),
-    async () => {
-      const fresh = await fetchStudyItems(courseId)
-      const byId = new Map(fresh.map((i) => [i.id, i]))
-      // like materials: one deleted meanwhile stays deleted
-      setStudyItems((current) => current.map((i) => byId.get(i.id) ?? i))
-    },
-    studyItems.length,
-  )
 
   const back = (
     <a href={tabPath('my-courses')} onClick={inAppClick(onBack)} className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
@@ -128,31 +62,12 @@ export function CoursePage({ courseId, section, studyItemId, onSectionChange, on
     return (
       <div className="space-y-4">
         {back}
-        {status === 'loading' ? (
-          <p className="py-10 text-center text-muted" role="status">
-            {t('feed.loading')}
-          </p>
-        ) : (
-          <div className="py-10 text-center">
-            <p className="text-muted">{status === 'unavailable' ? t('courses.unavailable') : t('courses.loadOneFailed')}</p>
-            {status === 'error' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setStatus('loading')
-                  setReloadKey((k) => k + 1)
-                }}
-                className={`${secondaryButtonInline} mt-4`}
-              >
-                {t('auth.retry')}
-              </button>
-            )}
-          </div>
-        )}
+        <CourseLoadState status={status} onRetry={retry} />
       </div>
     )
   }
 
+  const materials = course.materials
   // updates the course on screen
   const update = (changes: Partial<CourseDetail>) => setCourse((current) => current && { ...current, ...changes })
   // adds a new file or recording to the list
@@ -197,52 +112,7 @@ export function CoursePage({ courseId, section, studyItemId, onSectionChange, on
     <div className="space-y-5 pb-24 sm:pb-0">
       {back}
 
-      <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
-        <div aria-hidden="true" className={`h-2 ${courseColorClass(course.color)}`} />
-        {/* on phones the buttons go under the title, so they don't squeeze it into broken words */}
-        <div className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:gap-4">
-          <div className="w-full min-w-0 flex-1">
-            <h1 dir="auto" className="break-words font-serif text-2xl font-semibold sm:text-3xl">
-              {course.title}
-            </h1>
-            {course.description && (
-              <p dir="auto" className="mt-2 whitespace-pre-wrap text-muted">
-                {course.description}
-              </p>
-            )}
-          </div>
-          {canEdit ? (
-            <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
-              <button type="button" onClick={() => setSharingOpen(true)} className={smallSecondaryButton}>
-                {course.is_public ? t('courses.share.buttonPublic') : t('courses.share.button')}
-              </button>
-              <button type="button" onClick={() => setEditing(true)} className={smallSecondaryButton}>
-                {t('courses.edit')}
-              </button>
-            </div>
-          ) : (
-            <DeleteButton
-              label={t('courses.shared.leave')}
-              question={t('courses.shared.leaveConfirm')}
-              onConfirm={async () => {
-                await leaveCourse(course.id)
-                onBack()
-              }}
-            />
-          )}
-        </div>
-        {!canEdit && course.owner && (
-          <p className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3 text-sm text-muted">
-            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">{t('courses.shared.tag')}</span>
-            <span>
-              {t('courses.shared.by')} <UserName user={course.owner} className="font-medium text-fg" />{' '}
-              <span dir="ltr">@{course.owner.username}</span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{t('courses.shared.readOnly')}</span>
-          </p>
-        )}
-      </header>
+      <CourseHeader course={course} onShare={() => setSharingOpen(true)} onEdit={() => setEditing(true)} onLeft={onBack} />
 
       <CourseCanEditContext.Provider value={canEdit}>
       <CourseCanDownloadNotesContext.Provider value={canEdit || course.notes_downloadable}>
@@ -331,6 +201,170 @@ export function CoursePage({ courseId, section, studyItemId, onSectionChange, on
         </Dialog>
       )}
     </div>
+  )
+}
+
+// Loads the course and its summaries and quizzes, and refreshes them while files, recordings or summaries are still being worked on.
+function useCourseData(courseId: number) {
+  const [course, setCourse] = useState<CourseDetail | null>(null)
+  const [status, setStatus] = useState<Status>('loading')
+  const [reloadKey, setReloadKey] = useState(0)
+  const [studyItems, setStudyItems] = useState<StudyItemSummary[]>([])
+  const [studyLoaded, setStudyLoaded] = useState(false)
+
+  // its own request, so the course still opens if this one fails; the tab then just stays hidden
+  useEffect(() => {
+    let ignore = false
+    fetchStudyItems(courseId)
+      .then((items) => {
+        if (ignore) return
+        setStudyItems(items)
+        setStudyLoaded(true)
+      })
+      .catch(() => {
+        if (!ignore) setStudyLoaded(true)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [courseId, reloadKey])
+
+  useEffect(() => {
+    let ignore = false
+    fetchCourse(courseId)
+      .then((detail) => {
+        if (ignore) return
+        setCourse(detail)
+        setStatus('ready')
+      })
+      .catch((err) => {
+        if (ignore) return
+        // someone else's course and a deleted one look the same
+        setStatus(err instanceof ApiError && (err.status === 403 || err.status === 404) ? 'unavailable' : 'error')
+      })
+    return () => {
+      ignore = true
+    }
+  }, [courseId, reloadKey])
+
+  const materials = course?.materials ?? []
+  const needsPolling = materials.some(isStillWorking)
+
+  // refresh indexing and transcription status while something is still in progress; a new upload restarts it
+  usePolling(
+    needsPolling,
+    async () => {
+      const fresh = await fetchMaterials(courseId)
+      const byId = new Map(fresh.map((m) => [m.id, m]))
+      // only update what's already shown; a just-finished upload may not be in this response yet
+      setCourse((current) => current && { ...current, materials: current.materials.map((m) => byId.get(m.id) ?? m) })
+    },
+    materials.length,
+  )
+
+  // and summaries or quizzes still being written or translated
+  usePolling(
+    studyItems.some(isStudyItemWorking),
+    async () => {
+      const fresh = await fetchStudyItems(courseId)
+      const byId = new Map(fresh.map((i) => [i.id, i]))
+      // like materials: one deleted meanwhile stays deleted
+      setStudyItems((current) => current.map((i) => byId.get(i.id) ?? i))
+    },
+    studyItems.length,
+  )
+
+  // loads the course again after a failed try
+  function retry() {
+    setStatus('loading')
+    setReloadKey((k) => k + 1)
+  }
+
+  return { course, setCourse, status, retry, studyItems, setStudyItems, studyLoaded }
+}
+
+// what shows while the course loads, or when it can't be opened
+function CourseLoadState({ status, onRetry }: { status: Status; onRetry: () => void }) {
+  const { t } = useTranslation()
+  if (status === 'loading') {
+    return (
+      <p className="py-10 text-center text-muted" role="status">
+        {t('feed.loading')}
+      </p>
+    )
+  }
+  return (
+    <div className="py-10 text-center">
+      <p className="text-muted">{status === 'unavailable' ? t('courses.unavailable') : t('courses.loadOneFailed')}</p>
+      {status === 'error' && (
+        <button type="button" onClick={onRetry} className={`${secondaryButtonInline} mt-4`}>
+          {t('auth.retry')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// the course's color band, title and description, with Share and Edit for the owner or Leave for a shared course
+function CourseHeader({
+  course,
+  onShare,
+  onEdit,
+  onLeft,
+}: {
+  course: CourseDetail
+  onShare: () => void
+  onEdit: () => void
+  onLeft: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-soft">
+      <div aria-hidden="true" className={`h-2 ${courseColorClass(course.color)}`} />
+      {/* on phones the buttons go under the title, so they don't squeeze it into broken words */}
+      <div className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:gap-4">
+        <div className="w-full min-w-0 flex-1">
+          <h1 dir="auto" className="break-words font-serif text-2xl font-semibold sm:text-3xl">
+            {course.title}
+          </h1>
+          {course.description && (
+            <p dir="auto" className="mt-2 whitespace-pre-wrap text-muted">
+              {course.description}
+            </p>
+          )}
+        </div>
+        {course.is_owner ? (
+          <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
+            <button type="button" onClick={onShare} className={smallSecondaryButton}>
+              {course.is_public ? t('courses.share.buttonPublic') : t('courses.share.button')}
+            </button>
+            <button type="button" onClick={onEdit} className={smallSecondaryButton}>
+              {t('courses.edit')}
+            </button>
+          </div>
+        ) : (
+          <DeleteButton
+            label={t('courses.shared.leave')}
+            question={t('courses.shared.leaveConfirm')}
+            onConfirm={async () => {
+              await leaveCourse(course.id)
+              onLeft()
+            }}
+          />
+        )}
+      </div>
+      {!course.is_owner && course.owner && (
+        <p className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3 text-sm text-muted">
+          <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">{t('courses.shared.tag')}</span>
+          <span>
+            {t('courses.shared.by')} <UserName user={course.owner} className="font-medium text-fg" />{' '}
+            <span dir="ltr">@{course.owner.username}</span>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{t('courses.shared.readOnly')}</span>
+        </p>
+      )}
+    </header>
   )
 }
 

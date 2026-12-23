@@ -480,35 +480,9 @@ def generate_item(item_id: int):
     db = SessionLocal()
     try:
         item = _reload(db, item_id)
+        # a retry of a failed translation skips straight to it
         if item.status != "done":
-            item.status = "processing"
-            item.error = None
-            db.commit()
-
-            blocks = _gather(db, json.loads(item.sources))
-            if not blocks:
-                raise StudyError("no_text")
-            language = item.requested_language or _detect_language("\n".join(blocks))
-            parts = _parts(blocks)
-            options = json.loads(item.options)
-            print(
-                f"[Study] Writing {item.kind} {item_id} in {language} from {len(blocks)} sources "
-                f"({sum(map(len, parts))} characters, {len(parts)} part(s))"
-            )
-
-            if item.kind == "summary":
-                content = _write_summary(parts, options["length"], language)
-            else:
-                content = _write_quiz(parts, options["num_questions"], language)
-
-            item = _reload(db, item_id)
-            item.main_language = language
-            item.content = json.dumps({language: content.model_dump()}, ensure_ascii=False)
-            item.status = "done"
-            item.translation_status = "pending"
-            item.translation_error = None
-            db.commit()
-            print(f"[Study] {item.kind.capitalize()} {item_id} written")
+            _write_main_version(db, item)
 
     except _ItemDeleted:
         db.rollback()
@@ -529,6 +503,38 @@ def generate_item(item_id: int):
         db.close()
 
     translate_item(item_id)
+
+
+def _write_main_version(db, item: StudyItem) -> None:
+    """Writes the summary or quiz from its sources, in the requested language or the sources' own, and saves it."""
+    item_id = item.id
+    item.status = "processing"
+    item.error = None
+    db.commit()
+
+    blocks = _gather(db, json.loads(item.sources))
+    if not blocks:
+        raise StudyError("no_text")
+    language = item.requested_language or _detect_language("\n".join(blocks))
+    parts = _parts(blocks)
+    options = json.loads(item.options)
+    print(
+        f"[Study] Writing {item.kind} {item_id} in {language} from {len(blocks)} sources "
+        f"({sum(map(len, parts))} characters, {len(parts)} part(s))"
+    )
+    if item.kind == "summary":
+        content = _write_summary(parts, options["length"], language)
+    else:
+        content = _write_quiz(parts, options["num_questions"], language)
+
+    item = _reload(db, item_id)
+    item.main_language = language
+    item.content = json.dumps({language: content.model_dump()}, ensure_ascii=False)
+    item.status = "done"
+    item.translation_status = "pending"
+    item.translation_error = None
+    db.commit()
+    print(f"[Study] {item.kind.capitalize()} {item_id} written")
 
 
 def translate_item(item_id: int):

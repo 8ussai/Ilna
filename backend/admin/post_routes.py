@@ -33,9 +33,10 @@ from backend.blog.reply_removal import remove_reply
 from backend.blog.schemas import PostAuthor, PostScope
 from backend.core.catalog import locate
 from backend.core.dependencies import get_admin
+from backend.core.errors import found_or_404, not_found
 from backend.core.files import remove_files
 from backend.database import get_db, utc_now
-from backend.notifications.service import NotificationType, notify_removal
+from backend.notifications.service import RemovalNotice, notify_removal
 
 router = APIRouter()
 
@@ -122,9 +123,7 @@ def list_posts(
 @router.get("/posts/{post_id}", response_model=AdminPostDetail, dependencies=[Depends(get_admin)])
 def get_post_detail(post_id: int, db: Session = Depends(get_db)):
     row = _posts_with_counts(db).filter(Post.id == post_id).first()
-    if not row:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
-    post, votes, replies_count = row
+    post, votes, replies_count = found_or_404(row, "Post not found")
 
     reply_votes = dict(
         db.query(ReplyVote.reply_id, func.sum(ReplyVote.vote_dir))
@@ -157,26 +156,21 @@ def get_post_detail(post_id: int, db: Session = Depends(get_db)):
 @router.get("/posts/{post_id}/images/{image_id}", response_class=FileResponse, dependencies=[Depends(get_admin)])
 def get_post_image_as_admin(post_id: int, image_id: int, db: Session = Depends(get_db)):
     image = db.query(PostImage).filter(PostImage.id == image_id, PostImage.post_id == post_id).first()
-    if not image:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Picture not found")
+    image = found_or_404(image, "Picture not found")
     return FileResponse(image.file_path, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/replies/{reply_id}", response_model=ReplyLookup, dependencies=[Depends(get_admin)])
 def find_reply(reply_id: int, db: Session = Depends(get_db)):
     """For jumping to #R17: which post it's on."""
-    reply = db.query(Reply).filter(Reply.id == reply_id).first()
-    if not reply:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reply not found")
+    reply = found_or_404(db.get(Reply, reply_id), "Reply not found")
     return ReplyLookup(reply_id=reply.id, post_id=reply.post_id)
 
 
 @router.post("/posts/{post_id}/remove", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(get_admin)])
 def remove_post(post_id: int, data: ReasonRequest, db: Session = Depends(get_db)):
     """Removes the post with its whole thread, and tells the author why."""
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
+    post = found_or_404(db.get(Post, post_id), "Post not found")
 
     author = post.author
     db.add(
@@ -207,15 +201,7 @@ def remove_post(post_id: int, data: ReasonRequest, db: Session = Depends(get_db)
         synchronize_session=False
     )
 
-    notify_removal(
-        db,
-        recipient_id=author.id,
-        admin_account_id=get_admin_account(db).id,
-        type=NotificationType.post_removed,
-        ref=f"P{post.id}",
-        reason=data.reason,
-        content=post.content,
-    )
+    notify_removal(db, RemovalNotice.of_post(post, data.reason), get_admin_account(db).id)
     # its replies, votes, notifications and pictures go with it (the ORM cascade); the picture files after the commit
     image_paths = [image.file_path for image in post.images]
     db.delete(post)
@@ -228,7 +214,7 @@ def remove_reply_as_admin(reply_id: int, data: ReasonRequest, db: Session = Depe
     """Removes a reply and tells its author why. One that has answers stays as "[removed by admin]"."""
     reply = db.query(Reply).filter(Reply.id == reply_id).first()
     if not reply or reply.is_deleted:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reply not found")
+        raise not_found("Reply not found")
 
     author = reply.author
     db.add(
@@ -249,16 +235,7 @@ def remove_reply_as_admin(reply_id: int, data: ReasonRequest, db: Session = Depe
     )
     db.query(Report).filter(Report.reply_id == reply.id).delete(synchronize_session=False)
 
-    notify_removal(
-        db,
-        recipient_id=author.id,
-        admin_account_id=get_admin_account(db).id,
-        type=NotificationType.reply_removed,
-        ref=f"R{reply.id}",
-        reason=data.reason,
-        content=reply.content,
-        post_id=reply.post_id,
-    )
+    notify_removal(db, RemovalNotice.of_reply(reply, data.reason), get_admin_account(db).id)
     remove_reply(db, reply, by_admin=True)
     db.commit()
 
@@ -266,9 +243,7 @@ def remove_reply_as_admin(reply_id: int, data: ReasonRequest, db: Session = Depe
 # one of the admin's own posts, or 404
 def _admin_post(db: Session, post_id: int) -> Post:
     post = db.query(Post).filter(Post.id == post_id, Post.user_id == get_admin_account(db).id).first()
-    if not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Admin post not found")
-    return post
+    return found_or_404(post, "Admin post not found")
 
 
 # when a pin of this many hours from now ends; None for not pinned

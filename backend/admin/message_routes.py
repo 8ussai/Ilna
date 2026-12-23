@@ -60,22 +60,25 @@ def send_message(data: AdminMessageCreate, db: Session = Depends(get_db)):
             for user_id in recipient_ids
         ]
     )
+    _log_message(db, data, len(recipient_ids))
+    db.commit()
+    return RecipientCount(count=len(recipient_ids))
+
+
+# records a sent message in the admin log
+def _log_message(db: Session, data: AdminMessageCreate, recipients: int) -> None:
+    details = {
+        "to": data.target,
+        "value": data.value,
+        "user_id": data.user_id,
+        "recipients": recipients,
+        "message": data.message,
+    }
     db.add(
         AdminLog(
             action="message",
             target_type="user" if data.target == "user" else None,
             target_id=data.user_id if data.target == "user" else None,
-            details=json.dumps(
-                {
-                    "to": data.target,
-                    "value": data.value,
-                    "user_id": data.user_id,
-                    "recipients": len(recipient_ids),
-                    "message": data.message,
-                },
-                ensure_ascii=False,
-            ),
+            details=json.dumps(details, ensure_ascii=False),
         )
     )
-    db.commit()
-    return RecipientCount(count=len(recipient_ids))

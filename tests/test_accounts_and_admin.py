@@ -1,5 +1,6 @@
 """Usage limits, premium, the admin login and admin actions, account deletion and maintenance mode."""
 
+import json
 import os
 from datetime import timedelta
 
@@ -191,3 +192,88 @@ def test_every_answer_has_the_security_headers(client):
 def test_the_api_docs_are_off_by_default(client):
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+
+
+# --- removing posts and replies ---
+
+
+def test_removing_a_post_tells_its_author_why(client, student, db):
+    post_id = client.post("/posts/", data={"content": "Rude", "scope": "general"}, headers=auth(student)).json()["id"]
+    response = client.post(f"/admin/posts/{post_id}/remove", json={"reason": "Be kind"}, headers=admin_auth())
+    assert response.status_code == 204
+
+    notice = db.query(Notification).filter_by(user_id=student.id, type="post_removed").one()
+    assert json.loads(notice.message) == {"ref": f"P{post_id}", "reason": "Be kind", "preview": "Rude", "post_id": None}
+    assert client.get(f"/posts/{post_id}", headers=auth(student)).status_code == 404
+
+
+def test_removing_a_reply_tells_its_author_and_names_the_post(client, student, make_user, db):
+    other = make_user()
+    post_id = client.post("/posts/", data={"content": "Hi", "scope": "general"}, headers=auth(other)).json()["id"]
+    reply = client.post(f"/posts/{post_id}/replies", json={"content": "Spam"}, headers=auth(student)).json()
+    response = client.post(f"/admin/replies/{reply['id']}/remove", json={"reason": "Spam"}, headers=admin_auth())
+    assert response.status_code == 204
+
+    notice = db.query(Notification).filter_by(user_id=student.id, type="reply_removed").one()
+    assert json.loads(notice.message)["ref"] == f"R{reply['id']}"
+    assert json.loads(notice.message)["post_id"] == post_id
+
+
+# --- the notifications list ---
+
+
+def test_notifications_show_what_happened(client, student, make_user):
+    other = make_user()
+    post_id = client.post("/posts/", data={"content": "My post", "scope": "general"}, headers=auth(student)).json()[
+        "id"
+    ]
+    client.post(f"/posts/{post_id}/vote", json={"vote_dir": 1}, headers=auth(other))
+    client.post(f"/posts/{post_id}/replies", json={"content": "Nice one"}, headers=auth(other))
+    client.post(f"/admin/posts/{post_id}/remove", json={"reason": "Off topic"}, headers=admin_auth())
+    client.post(
+        "/admin/messages", json={"target": "everyone", "message": "Hello all", "confirm_count": 2}, headers=admin_auth()
+    )
+
+    notices = client.get("/me/notifications", headers=auth(student)).json()
+    by_type = {n["type"]: n for n in notices}
+    assert by_type["post_removed"]["preview"] == "My post"
+    assert (by_type["post_removed"]["reason"], by_type["post_removed"]["ref"]) == ("Off topic", f"P{post_id}")
+    assert by_type["post_removed"]["actor_is_admin"] is True
+    assert by_type["admin_message"]["preview"] == "Hello all"
+    assert client.get("/me/notifications/unread-count", headers=auth(student)).json()["count"] == 2
+
+
+def test_an_admin_message_needs_the_count_that_was_shown(client, student):
+    message = {"target": "everyone", "message": "Hi", "confirm_count": 5}
+    response = client.post("/admin/messages", json=message, headers=admin_auth())
+    assert response.status_code == 409
+    assert response.json()["detail"] == {"code": "count_changed", "count": 1}
+
+
+def test_activity_lists_posts_and_replies_newest_first(client, student):
+    post_id = client.post("/posts/", data={"content": "First", "scope": "general"}, headers=auth(student)).json()["id"]
+    client.post(f"/posts/{post_id}/replies", json={"content": "Second"}, headers=auth(student))
+    activity = client.get("/me/activity", headers=auth(student)).json()
+    assert {(a["type"], a["content"]) for a in activity} == {("post", "First"), ("reply", "Second")}
+
+
+def test_a_summary_needs_sources_that_are_ready(client, student, course_with_note):
+    course_id, note_id = course_with_note
+    url = f"/courses/{course_id}/study"
+
+    def ask(source):
+        return client.post(url, json={"kind": "summary", "sources": [source]}, headers=auth(student))
+
+    drawing = client.post(
+        f"/courses/{course_id}/notes",
+        json={"kind": "drawing", "content": '{"pages": [{"strokes": []}]}'},
+        headers=auth(student),
+    ).json()
+    empty = client.post(f"/courses/{course_id}/notes", json={"content": "  "}, headers=auth(student)).json()
+    upload = client.post(f"/courses/{course_id}/upload", files={"file": ("a.pdf", b"%PDF")}, headers=auth(student))
+
+    assert ask({"type": "note", "id": drawing["id"]}).json()["detail"] == "Drawn notes can't be read yet."
+    assert ask({"type": "note", "id": empty["id"]}).json()["detail"] == "A chosen note is empty."
+    assert ask({"type": "note", "id": 999}).json()["detail"] == "A chosen note isn't in this course."
+    assert ask({"type": "material", "id": 999}).json()["detail"] == "A chosen file or recording isn't in this course."
+    assert "still being prepared" in ask({"type": "material", "id": upload.json()["id"]}).json()["detail"]

@@ -1,4 +1,5 @@
 import json
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
@@ -28,84 +29,95 @@ class NotificationType(str, Enum):
     course_removed = "course_removed"
 
 
-def notify_removal(
-    db: Session,
-    *,
-    recipient_id: int,
-    admin_account_id: int,
-    type: NotificationType,
-    ref: str,
-    reason: str,
-    content: str,
-    post_id: Optional[int] = None,
-) -> None:
-    """Tell an author the admin removed their post or reply. The notice has no post link (the post may be gone),
-    so what it needs is kept in message: the #P/#R ref, the reason, a preview and, for a reply, its post. Doesn't commit."""
-    if recipient_id == admin_account_id:
+@dataclass(frozen=True)
+class RemovalNotice:
+    """What an author is told when the admin removes their post or reply. The notice has no post link (the post
+    may be gone), so it carries what it needs: the #P/#R ref, the reason, a preview and, for a reply, its post."""
+
+    type: NotificationType
+    author_id: int
+    ref: str
+    reason: str
+    content: str
+    post_id: Optional[int] = None
+
+    @classmethod
+    def of_post(cls, post: Post, reason: str) -> "RemovalNotice":
+        return cls(NotificationType.post_removed, post.user_id, f"P{post.id}", reason, post.content)
+
+    @classmethod
+    def of_reply(cls, reply: Reply, reason: str) -> "RemovalNotice":
+        return cls(NotificationType.reply_removed, reply.user_id, f"R{reply.id}", reason, reply.content, reply.post_id)
+
+
+def notify_removal(db: Session, notice: RemovalNotice, admin_account_id: int) -> None:
+    """Tells an author the admin removed their post or reply; the admin's own posts tell nobody. Doesn't commit."""
+    if notice.author_id == admin_account_id:
         return
+    message = {
+        "ref": notice.ref,
+        "reason": notice.reason,
+        "preview": notice.content[:REMOVED_PREVIEW_CHARS],
+        "post_id": notice.post_id,
+    }
     db.add(
         Notification(
-            user_id=recipient_id,
+            user_id=notice.author_id,
             actor_id=admin_account_id,
-            type=type.value,
-            message=json.dumps(
-                {
-                    "ref": ref,
-                    "reason": reason,
-                    "preview": content[:REMOVED_PREVIEW_CHARS],
-                    "post_id": post_id,
-                },
-                ensure_ascii=False,
-            ),
+            type=notice.type.value,
+            message=json.dumps(message, ensure_ascii=False),
         )
     )
 
 
-def sync_vote_notification(
-    db: Session,
-    *,
-    owner_id: int,
-    actor_id: int,
-    type: NotificationType,
-    post_id: int,
-    reply_id: Optional[int],
-    vote_dir: int,
-) -> None:
+@dataclass(frozen=True)
+class VoteEvent:
+    """A vote someone now has on a post or reply: 1, -1, or 0 once taken back."""
+
+    type: NotificationType
+    owner_id: int
+    voter_id: int
+    post_id: int
+    reply_id: Optional[int]
+    vote_dir: int
+
+
+def sync_vote_notification(db: Session, vote: VoteEvent) -> None:
     """Keep one notification per vote: added with the vote, updated when it flips, removed with it.
     Removing it on un-vote means toggling a vote again and again can't flood the owner. Doesn't commit."""
-    if owner_id == actor_id:
+    if vote.owner_id == vote.voter_id:
         return
     # nobody reads the hidden admin account's notifications
-    owner = db.get(User, owner_id)
+    owner = db.get(User, vote.owner_id)
     if owner is None or owner.is_system:
         return
 
     existing = (
         db.query(Notification)
         .filter(
-            Notification.user_id == owner_id,
-            Notification.actor_id == actor_id,
-            Notification.type == type.value,
-            Notification.post_id == post_id,
-            Notification.reply_id.is_(None) if reply_id is None else Notification.reply_id == reply_id,
+            Notification.user_id == vote.owner_id,
+            Notification.actor_id == vote.voter_id,
+            Notification.type == vote.type.value,
+            Notification.post_id == vote.post_id,
+            Notification.reply_id.is_(None) if vote.reply_id is None else Notification.reply_id == vote.reply_id,
         )
         .first()
     )
 
-    if vote_dir == 0:
+    if vote.vote_dir == 0:
         if existing:
             db.delete(existing)
     elif existing:
-        existing.vote_dir = vote_dir
+        existing.vote_dir = vote.vote_dir
     else:
         db.add(
             Notification(
-                user_id=owner_id,
-                actor_id=actor_id,
-                type=type.value,
-                post_id=post_id,
-                reply_id=reply_id,
-                vote_dir=vote_dir,
+                user_id=vote.owner_id,
+                actor_id=vote.voter_id,
+                type=vote.type.value,
+                post_id=vote.post_id,
+                reply_id=vote.reply_id,
+                vote_dir=vote.vote_dir,
             )
         )
 
