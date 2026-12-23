@@ -34,13 +34,12 @@ from backend.blog.schemas import (
     PostVoteAction,
     PostVoteResult,
 )
-from backend.blog.votes import check_vote_dir, toggle_vote
+from backend.blog.votes import cast_vote, require_valid_vote, vote_target
 from backend.config import HOT_REPLY_WEIGHT, MAX_POST_IMAGES
 from backend.core.dependencies import get_current_user, get_full_user
 from backend.core.errors import found_or_404, not_found
 from backend.core.files import remove_files
 from backend.database import get_db, utc_now
-from backend.notifications.service import NotificationType, sync_vote_notification
 
 router = APIRouter()
 
@@ -328,11 +327,7 @@ def vote_post(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_full_user),
 ):
-    vote_dir = vote_action.vote_dir
-
-    if error := check_vote_dir(vote_dir):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=error)
-
+    require_valid_vote(vote_action.vote_dir)
     post = get_post_or_404(db, post_id)
 
     # same rule as reading: you can only vote in blogs you can see
@@ -341,26 +336,4 @@ def vote_post(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can't vote on posts outside your blogs.",
         )
-
-    existing_vote = db.query(PostVote).filter(PostVote.post_id == post_id, PostVote.user_id == current_user.id).first()
-
-    message, my_vote = toggle_vote(
-        db,
-        existing_vote,
-        vote_dir,
-        lambda: PostVote(post_id=post_id, user_id=current_user.id, vote_dir=vote_dir),
-    )
-    sync_vote_notification(
-        db,
-        owner_id=post.user_id,
-        actor_id=current_user.id,
-        type=NotificationType.post_vote,
-        post_id=post_id,
-        reply_id=None,
-        vote_dir=my_vote,
-    )
-    db.commit()
-
-    votes_count = db.query(func.coalesce(func.sum(PostVote.vote_dir), 0)).filter(PostVote.post_id == post_id).scalar()
-
-    return PostVoteResult(message=message, vote_dir=my_vote, votes_count=votes_count)
+    return cast_vote(db, current_user, vote_action.vote_dir, vote_target(post))
