@@ -356,43 +356,37 @@ def delete_course_link(
     db.commit()
 
 
-# uploads a document or recording, within the size and storage limits, and queues its processing
-@router.post("/{course_id}/upload", response_model=CourseMaterialOut, status_code=status.HTTP_201_CREATED)
-def upload_course_material(
-    course_id: int,
-    file: UploadFile = File(...),
-    # audio only: length measured by the browser, and the lecture's language (empty = detect)
-    duration_sec: Optional[float] = Form(None),
-    language: Optional[str] = Form(None),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    get_owned_course(db, course_id, current_user)
-
-    file_extension = file.filename.split(".")[-1].lower() if "." in file.filename else ""
-
-    if file_extension not in ALLOWED_EXTENSIONS:
+# the file's extension, lower-cased; 400 unless it's a document or recording type
+def _upload_extension(filename: str) -> str:
+    extension = filename.split(".")[-1].lower() if "." in filename else ""
+    if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=f"File extension '.{file_extension}' is not allowed."
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"File extension '.{extension}' is not allowed."
         )
+    return extension
 
-    is_audio = file_extension in AUDIO_EXTENSIONS
 
+def _check_audio_options(is_audio: bool, duration_sec: Optional[float], language: Optional[str]) -> Optional[str]:
+    """400 for a length or language sent with a document, or an impossible one. Returns the language
+    (None = detect it)."""
     if duration_sec is not None and (not is_audio or not math.isfinite(duration_sec) or duration_sec < 0):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="duration_sec must be a non-negative number, and only for audio.",
         )
-
     language = language or None
     if language is not None and (not is_audio or language not in TRANSCRIPT_LANGUAGES):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"language must be one of {sorted(TRANSCRIPT_LANGUAGES)}, and only for audio.",
         )
+    return language
 
-    remaining = storage_limit(current_user) - storage_used(db, current_user.id)
-    # the smaller of the two limits decides how much may be saved, and which message a bigger file gets
+
+def _upload_allowance(db: Session, user: User) -> tuple[int, HTTPException]:
+    """How many bytes this upload may have, and the 413 a bigger one gets. The smaller of the file limit and
+    the storage left decides both."""
+    remaining = storage_limit(user) - storage_used(db, user.id)
     allowed = min(remaining, MAX_UPLOAD_BYTES)
     too_big = HTTPException(
         status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -402,14 +396,16 @@ def upload_course_material(
             else "This file would go over your storage limit."
         ),
     )
+    return allowed, too_big
 
-    # the client-reported size can be missing or wrong, so this only rejects early; the copy below is the real check
+
+def _save_upload(file: UploadFile, extension: str, allowed: int, too_big: HTTPException) -> tuple[str, int]:
+    """Copies the upload to disk under a random name, stopping at `allowed` bytes. Returns its path and size."""
+    # the client-reported size can be missing or wrong, so this only rejects early; the copy is the real check
     if file.size is not None and file.size > allowed:
         raise too_big
 
-    unique_filename = f"{uuid.uuid4()}.{file_extension}"
-    file_path = f"{UPLOAD_DIR}/{unique_filename}"
-
+    file_path = f"{UPLOAD_DIR}/{uuid.uuid4()}.{extension}"
     size_bytes = 0
     try:
         with open(file_path, "wb") as buffer:
@@ -428,31 +424,47 @@ def upload_course_material(
     if size_bytes > allowed:
         os.remove(file_path)
         raise too_big
+    return file_path, size_bytes
 
-    new_material = CourseMaterial(
+
+# uploads a document or recording, within the size and storage limits, and queues its processing
+@router.post("/{course_id}/upload", response_model=CourseMaterialOut, status_code=status.HTTP_201_CREATED)
+def upload_course_material(
+    course_id: int,
+    file: UploadFile = File(...),
+    # audio only: length measured by the browser, and the lecture's language (empty = detect)
+    duration_sec: Optional[float] = Form(None),
+    language: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    get_owned_course(db, course_id, current_user)
+    extension = _upload_extension(file.filename)
+    is_audio = extension in AUDIO_EXTENSIONS
+    language = _check_audio_options(is_audio, duration_sec, language)
+    file_path, size_bytes = _save_upload(file, extension, *_upload_allowance(db, current_user))
+
+    material = CourseMaterial(
         course_id=course_id,
         file_name=file.filename,
         file_path=file_path,
         kind=(MaterialKind.audio if is_audio else MaterialKind.document).value,
-        mime_type=AUDIO_EXTENSIONS.get(file_extension) or DOCUMENT_EXTENSIONS[file_extension],
+        mime_type=AUDIO_EXTENSIONS.get(extension) or DOCUMENT_EXTENSIONS[extension],
         duration_sec=duration_sec,
         size_bytes=size_bytes,
     )
-
     # recordings are transcribed before indexing; the transcript row tracks that work
     if is_audio:
-        new_material.transcript = MaterialTranscript(status="pending", language=language)
-
-    db.add(new_material)
+        material.transcript = MaterialTranscript(status="pending", language=language)
+    db.add(material)
     db.commit()
-    db.refresh(new_material)
+    db.refresh(material)
 
     if is_audio:
-        queue_transcription(new_material.id)
+        queue_transcription(material.id)
     else:
-        queue_document_index(new_material.id)
-
-    return new_material
+        queue_document_index(material.id)
+    return material
 
 
 # serves a course file to its owner or a member

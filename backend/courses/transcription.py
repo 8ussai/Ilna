@@ -3,11 +3,13 @@ import json
 import os
 import threading
 import time
+from typing import Any, Optional
 
 import av
 import ctranslate2
 from faster_whisper import WhisperModel
 from langchain_core.documents import Document
+from sqlalchemy.orm import Session
 
 # first, so the models folder is set before the Hugging Face libraries load
 import backend.config  # noqa: F401
@@ -144,53 +146,13 @@ def transcribe_material(material_id: int):
         if material is None:
             return
         transcript = _transcript_row(db, material_id)
-        file_path = material.file_path
-
         transcript.status = "processing"
         transcript.progress = 0
         transcript.error = None
         db.commit()
 
-        print(f"[Transcribe] Starting material {material_id} on {DEVICE}...")
-        started = time.time()
-
-        # condition_on_previous_text=False stops one misheard line from repeating through the rest of a long lecture
-        segment_iter, info = _get_model().transcribe(
-            file_path,
-            language=transcript.language,
-            vad_filter=True,
-            beam_size=5,
-            condition_on_previous_text=False,
-        )
-
-        segments, last_write = [], 0.0
-        for segment in segment_iter:
-            text = segment.text.strip()
-            if text:
-                segments.append({"start": round(segment.start, 2), "end": round(segment.end, 2), "text": text})
-            if info.duration and time.time() - last_write >= TRANSCRIBE_PROGRESS_EVERY_SEC:
-                transcript = _transcript_row(db, material_id)
-                transcript.progress = min(segment.end / info.duration, 0.99)
-                db.commit()
-                last_write = time.time()
-
-        print(
-            f"[Transcribe] Material {material_id}: {info.duration:.0f}s of audio in {time.time() - started:.0f}s, "
-            f"language {info.language}, {len(segments)} segments"
-        )
-
-        transcript = _transcript_row(db, material_id)
-        transcript.segments = json.dumps(segments, ensure_ascii=False)
-        transcript.language = info.language
-        transcript.progress = 1
-        transcript.status = "done"
-        material = db.get(CourseMaterial, material_id)
-        if material is None:
-            raise _MaterialDeleted()
-        # uploaded files (not browser recordings) arrive without a length
-        if material.duration_sec is None:
-            material.duration_sec = round(info.duration, 2)
-        db.commit()
+        segments, info = _run_whisper(db, material_id, material.file_path, transcript.language)
+        _save_transcript(db, material_id, segments, info)
 
     except _MaterialDeleted:
         db.rollback()
@@ -199,15 +161,7 @@ def transcribe_material(material_id: int):
 
     except Exception as e:
         db.rollback()
-        transcript = db.query(MaterialTranscript).filter(MaterialTranscript.material_id == material_id).first()
-        # a recording deleted mid-commit surfaces as a stale-row error, not as _MaterialDeleted
-        if transcript is None:
-            print(f"[Transcribe] Material {material_id} was deleted during transcription")
-            return
-        print(f"[Transcribe] Error on material {material_id}: {e}")
-        transcript.status = "failed"
-        transcript.error = str(e)[:500]
-        db.commit()
+        _save_failure(db, material_id, e)
         return
 
     finally:
@@ -215,6 +169,65 @@ def transcribe_material(material_id: int):
         _release_model_on_cpu()
 
     queue_transcript_index(material_id)
+
+
+def _run_whisper(db: Session, material_id: int, file_path: str, language: Optional[str]) -> tuple[list[dict], Any]:
+    """The recording's non-empty segments and Whisper's info about it; saves the progress as it goes."""
+    print(f"[Transcribe] Starting material {material_id} on {DEVICE}...")
+    started = time.time()
+    # condition_on_previous_text=False stops one misheard line from repeating through the rest of a long lecture
+    segment_iter, info = _get_model().transcribe(
+        file_path,
+        language=language,
+        vad_filter=True,
+        beam_size=5,
+        condition_on_previous_text=False,
+    )
+
+    segments, last_write = [], 0.0
+    for segment in segment_iter:
+        text = segment.text.strip()
+        if text:
+            segments.append({"start": round(segment.start, 2), "end": round(segment.end, 2), "text": text})
+        if info.duration and time.time() - last_write >= TRANSCRIBE_PROGRESS_EVERY_SEC:
+            _transcript_row(db, material_id).progress = min(segment.end / info.duration, 0.99)
+            db.commit()
+            last_write = time.time()
+
+    print(
+        f"[Transcribe] Material {material_id}: {info.duration:.0f}s of audio in {time.time() - started:.0f}s, "
+        f"language {info.language}, {len(segments)} segments"
+    )
+    return segments, info
+
+
+def _save_transcript(db: Session, material_id: int, segments: list[dict], info: Any) -> None:
+    """Saves the finished transcript; raises _MaterialDeleted if the recording went meanwhile."""
+    transcript = _transcript_row(db, material_id)
+    transcript.segments = json.dumps(segments, ensure_ascii=False)
+    transcript.language = info.language
+    transcript.progress = 1
+    transcript.status = "done"
+    material = db.get(CourseMaterial, material_id)
+    if material is None:
+        raise _MaterialDeleted()
+    # uploaded files (not browser recordings) arrive without a length
+    if material.duration_sec is None:
+        material.duration_sec = round(info.duration, 2)
+    db.commit()
+
+
+def _save_failure(db: Session, material_id: int, error: Exception) -> None:
+    """Marks the transcript failed with the reason, unless the recording is gone."""
+    transcript = db.query(MaterialTranscript).filter(MaterialTranscript.material_id == material_id).first()
+    # a recording deleted mid-commit surfaces as a stale-row error, not as _MaterialDeleted
+    if transcript is None:
+        print(f"[Transcribe] Material {material_id} was deleted during transcription")
+        return
+    print(f"[Transcribe] Error on material {material_id}: {error}")
+    transcript.status = "failed"
+    transcript.error = str(error)[:500]
+    db.commit()
 
 
 # a recording's length in seconds, read from the file's header (milliseconds); None when it doesn't say
