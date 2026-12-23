@@ -1,0 +1,6 @@
+# For running the tests and the code style check; see "Tests" in DEVELOPMENT.md.
+# The tests replace the AI libraries (tests/conftest.py), so the web packages are enough; CI installs only this file.
+-r requirements-web.txt
+pytest
+httpx
+ruff

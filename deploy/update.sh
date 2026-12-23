@@ -11,8 +11,8 @@ before="$(git rev-parse HEAD)"
 git pull --ff-only
 
 # reinstall Python packages only when the list changed
-if ! git diff --quiet "$before" HEAD -- requirements.txt; then
-    echo "requirements.txt changed, installing packages"
+if ! git diff --quiet "$before" HEAD -- requirements.txt requirements-web.txt; then
+    echo "The package lists changed, installing packages"
     venv/bin/pip install -r requirements.txt
 fi
 
