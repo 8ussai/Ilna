@@ -1,7 +1,11 @@
 """The blogs: who sees a post, anonymous posts, replies, votes and their notifications, and reports."""
 
-import pytest
+import io
 
+import pytest
+from PIL import Image
+
+from backend.blog.models import Post
 from backend.notifications.models import Notification
 from tests.helpers import OTHER_UNIVERSITY_PICK, auth
 
@@ -167,3 +171,45 @@ def test_an_anonymous_author_replying_in_their_thread_shows_as_author(client, au
     authors = {r["content"]: r["author"] for r in seen}
     assert authors["Me"]["is_thread_author"] is True and authors["Me"]["username"] == ""
     assert authors["Hi"]["is_thread_author"] is False and authors["Hi"]["anon_number"] == 1
+
+
+# --- pictures ---
+
+
+# a small PNG picture
+def png(width=40, height=30) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), "red").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def test_a_post_can_have_pictures(client, author, reader):
+    response = client.post(
+        "/posts/",
+        data={"content": "Look", "scope": "general"},
+        files=[("images", ("a.png", png())), ("images", ("b.png", png(10, 10)))],
+        headers=auth(author),
+    )
+    assert response.status_code == 201
+    images = response.json()["images"]
+    assert [(i["width"], i["height"]) for i in images] == [(40, 30), (10, 10)]
+
+    picture = client.get(f"/posts/{response.json()['id']}/images/{images[0]['id']}", headers=auth(reader))
+    assert picture.headers["content-type"] == "image/webp"
+
+
+def test_a_post_refuses_a_file_that_isnt_a_picture(client, author, db):
+    response = client.post(
+        "/posts/",
+        data={"content": "Look", "scope": "general"},
+        files=[("images", ("a.png", b"not a picture"))],
+        headers=auth(author),
+    )
+    assert response.status_code == 400
+    assert db.query(Post).count() == 0
+
+
+def test_a_post_takes_up_to_four_pictures(client, author):
+    files = [("images", (f"{n}.png", png())) for n in range(5)]
+    response = client.post("/posts/", data={"content": "Many", "scope": "general"}, files=files, headers=auth(author))
+    assert response.status_code == 400

@@ -1,5 +1,5 @@
 import json
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, selectinload
@@ -130,36 +130,49 @@ def _snapshot_sources(db: Session, course: Course, data: StudyCreate) -> list[di
         n.id: n for n in db.query(CourseNote).filter(CourseNote.id.in_(note_ids), CourseNote.course_id == course.id)
     }
 
-    snapshot = []
-    for source in data.sources:
-        if source.type == "material":
-            material = materials.get(source.id)
-            if material is None:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail="A chosen file or recording isn't in this course."
-                )
-            # a recording is indexed once it's transcribed, so this covers both
-            if not material.is_rag_indexed:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f'"{material.file_name}" is still being prepared for AI. Try again when it\'s ready.',
-                )
-            snapshot.append({"type": "material", "id": material.id, "kind": material.kind, "name": material.file_name})
-        else:
-            note = notes.get(source.id)
-            if note is None:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail="A chosen note isn't in this course."
-                )
-            if note.kind != "text":
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Drawn notes can't be read yet.")
-            if not (note.title or "").strip() and not note.content.strip():
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A chosen note is empty.")
-            first_line = next((line.strip() for line in note.content.splitlines() if line.strip()), "")
-            snapshot.append(
-                {"type": "note", "id": note.id, "kind": "text", "name": note.title or first_line[:NOTE_NAME_CHARS]}
-            )
-    return snapshot
+    return [
+        _material_source(materials.get(source.id)) if source.type == "material" else _note_source(notes.get(source.id))
+        for source in data.sources
+    ]
+
+
+# a chosen file or recording as stored on the item; 400 unless it's in the course and ready for AI
+def _material_source(material: Optional[CourseMaterial]) -> dict:
+    if material is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="A chosen file or recording isn't in this course."
+        )
+    # a recording is indexed once it's transcribed, so this covers both
+    if not material.is_rag_indexed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f'"{material.file_name}" is still being prepared for AI. Try again when it\'s ready.',
+        )
+    return {"type": "material", "id": material.id, "kind": material.kind, "name": material.file_name}
+
+
+# a chosen note as stored on the item, named by its title or first line; 400 unless it's a typed note with text
+def _note_source(note: Optional[CourseNote]) -> dict:
+    if note is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A chosen note isn't in this course.")
+    if note.kind != "text":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Drawn notes can't be read yet.")
+    if not (note.title or "").strip() and not note.content.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A chosen note is empty.")
+    first_line = next((line.strip() for line in note.content.splitlines() if line.strip()), "")
+    return {"type": "note", "id": note.id, "kind": "text", "name": note.title or first_line[:NOTE_NAME_CHARS]}
+
+
+# 429 once the user has started today's limit of this kind
+def _check_daily_limit(db: Session, user: User, kind: StudyKind) -> None:
+    used, frees_at = study_usage(db, user.id, kind.value)
+    limit = study_limit(user, kind.value)
+    if used >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"You can make {limit} {'summaries' if kind == StudyKind.summary else 'quizzes'} a day. "
+            f"The next one is available at {frees_at.isoformat()}.",
+        )
 
 
 @router.post("/{course_id}/study", response_model=StudyItemOut, status_code=status.HTTP_202_ACCEPTED)
@@ -179,15 +192,7 @@ def create_study_item(
         )
 
     sources = _snapshot_sources(db, course, data)
-
-    used, frees_at = study_usage(db, current_user.id, data.kind.value)
-    limit = study_limit(current_user, data.kind.value)
-    if used >= limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"You can make {limit} {'summaries' if data.kind == StudyKind.summary else 'quizzes'} a day. "
-            f"The next one is available at {frees_at.isoformat()}.",
-        )
+    _check_daily_limit(db, current_user, data.kind)
 
     options = {"length": data.length} if data.kind == StudyKind.summary else {"num_questions": data.num_questions}
     item = StudyItem(

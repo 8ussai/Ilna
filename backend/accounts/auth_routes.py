@@ -83,6 +83,24 @@ def send_code(user: User, db: Session) -> bool:
     return True
 
 
+def _unverified_account(db: Session, user_data: UserCreate) -> User | None:
+    """The never-verified account with this email, if any; 400 when the email or username is taken."""
+    existing_email = db.query(User).filter(User.email == user_data.email).first()
+    if existing_email and existing_email.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email already used",
+        )
+
+    existing_username = db.query(User).filter(User.username == user_data.username).first()
+    if existing_username and existing_username is not existing_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username already taken",
+        )
+    return existing_email
+
+
 # signs a student up and emails a 6-digit code to verify the address
 @router.post(
     "/register",
@@ -97,23 +115,9 @@ def register(user_data: UserCreate, request: Request, db: Session = Depends(get_
             detail="Sign-up isn't available right now",
         )
 
-    existing_email = db.query(User).filter(User.email == user_data.email).first()
-    if existing_email and existing_email.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already used",
-        )
-
-    existing_username = db.query(User).filter(User.username == user_data.username).first()
-    if existing_username and existing_username is not existing_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Username already taken",
-        )
-
     # signing up again with an email that was never verified starts that account over,
     # so a typo or a lost code doesn't lock the email out
-    new_user = existing_email or User(email=user_data.email)
+    new_user = _unverified_account(db, user_data) or User(email=user_data.email)
     new_user.username = user_data.username
     new_user.first_name = user_data.first_name
     new_user.last_name = user_data.last_name
@@ -132,13 +136,9 @@ def register(user_data: UserCreate, request: Request, db: Session = Depends(get_
     return new_user
 
 
-@router.post("/verify-otp")
-def verify_otp(otp_data: OtpVerify, request: Request, response: Response, db: Session = Depends(get_db)):
-    """Checks the emailed code; on success the account is verified and logged in."""
-    rate_limit.hit(f"code:{rate_limit.client_ip(request)}", config.CODE_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
-    user = db.query(User).filter(User.email == otp_data.email).first()
-    if not user or user.is_verified or not user.otp_hash:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid code")
+def _check_sign_up_code(db: Session, user: User, code: str) -> None:
+    """400 unless the code is one of the user's recent sign-up codes. Each check uses up a try; an expired
+    code gets a new one emailed."""
     if user.otp_attempts >= config.OTP_MAX_ATTEMPTS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
     if utc_now() > user.otp_expires_at:
@@ -159,7 +159,7 @@ def verify_otp(otp_data: OtpVerify, request: Request, response: Response, db: Se
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Too many attempts")
 
     # any recent code works, newest first
-    code = otp_data.code.strip()
+    code = code.strip()
     match = next((i for i, h in enumerate(hashes) if verify_password(code, h)), None)
     if match is None:
         logger.info(
@@ -172,6 +172,16 @@ def verify_otp(otp_data: OtpVerify, request: Request, response: Response, db: Se
     if match > 0:
         # logged so late or out-of-order emails show up in the server log
         logger.info("User %s verified with an older sign-up code (%s newer sent)", user.id, match)
+
+
+@router.post("/verify-otp")
+def verify_otp(otp_data: OtpVerify, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Checks the emailed code; on success the account is verified and logged in."""
+    rate_limit.hit(f"code:{rate_limit.client_ip(request)}", config.CODE_TRIES_PER_IP, config.AUTH_RATE_WINDOW_SEC)
+    user = db.query(User).filter(User.email == otp_data.email).first()
+    if not user or user.is_verified or not user.otp_hash:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid code")
+    _check_sign_up_code(db, user, otp_data.code)
     # the code was right, so it's safe to say the account is suspended
     if user.is_banned:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ACCOUNT_SUSPENDED)
@@ -332,14 +342,17 @@ def login(
         )
 
     rate_limit.clear(account_key)
+    _check_account_can_log_in(db, user)
+    return _log_in(response, user)
 
-    # the password was right, so it's safe to say the account is suspended
+
+def _check_account_can_log_in(db: Session, user: User) -> None:
+    """403 for a banned, turned-off or unverified account. Only called once the password was right, so
+    it's safe to say why; an unverified account gets a new code emailed."""
     if user.is_banned:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ACCOUNT_SUSPENDED)
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=TEST_ACCOUNT_OFF)
-
-    # the password was right, so it's safe to say which email the code goes to
     if not user.is_verified:
         try:
             send_code(user, db)
@@ -349,8 +362,6 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "email_not_verified", "email": user.email},
         )
-
-    return _log_in(response, user)
 
 
 # the logged-in student's own account

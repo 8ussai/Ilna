@@ -21,6 +21,7 @@ from backend.blog.anonymity import number_post_author_if_needed, public_post_aut
 from backend.blog.models import Post, PostImage, PostVote, Reply
 from backend.blog.post_images import (
     ImageRejected,
+    ProcessedImage,
     process_image,
     read_upload,
     save_image,
@@ -150,17 +151,7 @@ def create_post(
         post_data = PostCreate(content=content, scope=scope, is_anonymous=is_anonymous)
     except ValidationError as e:
         raise RequestValidationError(e.errors(include_url=False, include_context=False))
-
-    # a form can carry an empty file field when nothing was picked
-    images = [image for image in images if image.filename]
-    if len(images) > MAX_POST_IMAGES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=f"A post can have up to {MAX_POST_IMAGES} pictures."
-        )
-    try:
-        processed = [process_image(read_upload(image.file)) for image in images]
-    except ImageRejected as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    pictures = _read_pictures(images)
 
     new_post = Post(
         user_id=current_user.id,
@@ -174,15 +165,36 @@ def create_post(
 
     db.add(new_post)
     db.flush()
+    _save_pictures(db, new_post, pictures)
+    db.refresh(new_post)
+    return _map_to_post_out(new_post, current_user, 0)
+
+
+def _read_pictures(images: list[UploadFile]) -> list[ProcessedImage]:
+    """The chosen pictures, checked and shrunk; 400 for too many or one that can't be used."""
+    # a form can carry an empty file field when nothing was picked
+    images = [image for image in images if image.filename]
+    if len(images) > MAX_POST_IMAGES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=f"A post can have up to {MAX_POST_IMAGES} pictures."
+        )
+    try:
+        return [process_image(read_upload(image.file)) for image in images]
+    except ImageRejected as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+def _save_pictures(db: Session, post: Post, pictures: list[ProcessedImage]) -> None:
+    """Saves the pictures' files and rows and commits the post; on any failure no file is left behind."""
     saved: list[str] = []
     try:
-        for position, picture in enumerate(processed):
+        for position, picture in enumerate(pictures):
             path = save_image(picture)
             saved.append(path)
             db.add(
                 PostImage(
-                    post_id=new_post.id,
-                    user_id=current_user.id,
+                    post_id=post.id,
+                    user_id=post.user_id,
                     position=position,
                     file_path=path,
                     width=picture.width,
@@ -196,9 +208,6 @@ def create_post(
         db.rollback()
         remove_files(saved)
         raise
-    db.refresh(new_post)
-
-    return _map_to_post_out(new_post, current_user, 0)
 
 
 # a blog's posts, sorted hot, new or top, with pinned admin posts first

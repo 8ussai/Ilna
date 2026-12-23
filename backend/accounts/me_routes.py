@@ -74,31 +74,7 @@ def get_activity(
     current_user: User = Depends(get_current_user),
 ):
     """The user's posts and replies together, newest first. Deleted reply placeholders are left out."""
-    posts = select(
-        literal("post").label("type"),
-        Post.id.label("id"),
-        Post.id.label("post_id"),
-        Post.scope.label("scope"),
-        Post.content.label("content"),
-        Post.created_at.label("created_at"),
-        Post.is_anonymous.label("is_anonymous"),
-    ).where(Post.user_id == current_user.id)
-
-    replies = (
-        select(
-            literal("reply").label("type"),
-            Reply.id.label("id"),
-            Reply.post_id.label("post_id"),
-            Post.scope.label("scope"),
-            Reply.content.label("content"),
-            Reply.created_at.label("created_at"),
-            Reply.is_anonymous.label("is_anonymous"),
-        )
-        .join(Post, Post.id == Reply.post_id)
-        .where(Reply.user_id == current_user.id, Reply.is_deleted.is_(False))
-    )
-
-    activity = union_all(posts, replies).subquery()
+    activity = _activity_of(current_user.id)
     rows = db.execute(
         select(activity)
         .order_by(activity.c.created_at.desc(), activity.c.type, activity.c.id.desc())
@@ -118,3 +94,31 @@ def get_activity(
         )
         for row in rows
     ]
+
+
+# the user's posts and replies (not deleted ones) as one table, for the activity list
+def _activity_of(user_id: int):
+    posts = select(
+        literal("post").label("type"),
+        Post.id.label("id"),
+        Post.id.label("post_id"),
+        Post.scope.label("scope"),
+        Post.content.label("content"),
+        Post.created_at.label("created_at"),
+        Post.is_anonymous.label("is_anonymous"),
+    ).where(Post.user_id == user_id)
+
+    replies = (
+        select(
+            literal("reply").label("type"),
+            Reply.id.label("id"),
+            Reply.post_id.label("post_id"),
+            Post.scope.label("scope"),
+            Reply.content.label("content"),
+            Reply.created_at.label("created_at"),
+            Reply.is_anonymous.label("is_anonymous"),
+        )
+        .join(Post, Post.id == Reply.post_id)
+        .where(Reply.user_id == user_id, Reply.is_deleted.is_(False))
+    )
+    return union_all(posts, replies).subquery()
