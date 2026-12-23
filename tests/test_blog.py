@@ -156,3 +156,14 @@ def test_a_post_can_be_reported_once(client, author, reader):
 def test_you_cant_report_your_own_post(client, author):
     post_id = post(client, author).json()["id"]
     assert client.post(f"/posts/{post_id}/report", json={"reason": "spam"}, headers=auth(author)).status_code == 400
+
+
+def test_an_anonymous_author_replying_in_their_thread_shows_as_author(client, author, reader):
+    post_id = post(client, author, is_anonymous="true").json()["id"]
+    client.post(f"/posts/{post_id}/replies", json={"content": "Me", "is_anonymous": True}, headers=auth(author))
+    client.post(f"/posts/{post_id}/replies", json={"content": "Hi", "is_anonymous": True}, headers=auth(reader))
+
+    seen = client.get(f"/posts/{post_id}/replies", headers=auth(reader)).json()
+    authors = {r["content"]: r["author"] for r in seen}
+    assert authors["Me"]["is_thread_author"] is True and authors["Me"]["username"] == ""
+    assert authors["Hi"]["is_thread_author"] is False and authors["Hi"]["anon_number"] == 1

@@ -1,5 +1,6 @@
 """Usage limits, premium, the admin login and admin actions, account deletion and maintenance mode."""
 
+import json
 import os
 from datetime import timedelta
 
@@ -191,3 +192,28 @@ def test_every_answer_has_the_security_headers(client):
 def test_the_api_docs_are_off_by_default(client):
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+
+
+# --- removing posts and replies ---
+
+
+def test_removing_a_post_tells_its_author_why(client, student, db):
+    post_id = client.post("/posts/", data={"content": "Rude", "scope": "general"}, headers=auth(student)).json()["id"]
+    response = client.post(f"/admin/posts/{post_id}/remove", json={"reason": "Be kind"}, headers=admin_auth())
+    assert response.status_code == 204
+
+    notice = db.query(Notification).filter_by(user_id=student.id, type="post_removed").one()
+    assert json.loads(notice.message) == {"ref": f"P{post_id}", "reason": "Be kind", "preview": "Rude", "post_id": None}
+    assert client.get(f"/posts/{post_id}", headers=auth(student)).status_code == 404
+
+
+def test_removing_a_reply_tells_its_author_and_names_the_post(client, student, make_user, db):
+    other = make_user()
+    post_id = client.post("/posts/", data={"content": "Hi", "scope": "general"}, headers=auth(other)).json()["id"]
+    reply = client.post(f"/posts/{post_id}/replies", json={"content": "Spam"}, headers=auth(student)).json()
+    response = client.post(f"/admin/replies/{reply['id']}/remove", json={"reason": "Spam"}, headers=admin_auth())
+    assert response.status_code == 204
+
+    notice = db.query(Notification).filter_by(user_id=student.id, type="reply_removed").one()
+    assert json.loads(notice.message)["ref"] == f"R{reply['id']}"
+    assert json.loads(notice.message)["post_id"] == post_id

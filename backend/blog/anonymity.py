@@ -73,7 +73,7 @@ def anon_numbers_for(db: Session, pairs: Iterable[tuple[int, int]]) -> dict[tupl
     return {(post_id, user_id): number for post_id, user_id, number in rows.all()}
 
 
-def anonymous_author(number: Optional[int] = None, is_thread_author: bool = False) -> PostAuthor:
+def anonymous_author(number: Optional[int] = None) -> PostAuthor:
     """What everyone else sees in place of the author: no id, name or username."""
     return PostAuthor(
         id=0,
@@ -82,14 +82,18 @@ def anonymous_author(number: Optional[int] = None, is_thread_author: bool = Fals
         last_name="",
         is_premium=False,
         anon_number=number,
-        is_thread_author=is_thread_author,
     )
+
+
+# the anonymous post's own author replying in its thread, shown as "Author"
+def thread_author_alias() -> PostAuthor:
+    return anonymous_author().model_copy(update={"is_thread_author": True})
 
 
 # what others see in place of an anonymous reply's author: "Author" or "Anonymous N"
 def anonymous_reply_author(post: Post, user_id: int, number: Optional[int]) -> PostAuthor:
     if is_thread_author(post, user_id):
-        return anonymous_author(is_thread_author=True)
+        return thread_author_alias()
     return anonymous_author(number)
 
 

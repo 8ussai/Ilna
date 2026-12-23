@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from backend.accounts.models import User
 from backend.blog.models import Post, PostVote, Reply, ReplyVote
 from backend.blog.schemas import PostVoteResult
-from backend.notifications.service import NotificationType, sync_vote_notification
+from backend.notifications.service import NotificationType, VoteEvent, sync_vote_notification
 
 
 def toggle_vote(db: Session, existing, vote_dir: int, new_vote: Callable[[], object]) -> tuple[str, int]:
@@ -76,12 +76,7 @@ def cast_vote(db: Session, voter: User, vote_dir: int, target: VoteTarget) -> Po
     )
     sync_vote_notification(
         db,
-        owner_id=target.owner_id,
-        actor_id=voter.id,
-        type=target.notice_type,
-        post_id=target.post_id,
-        reply_id=target.reply_id,
-        vote_dir=my_vote,
+        VoteEvent(target.notice_type, target.owner_id, voter.id, target.post_id, target.reply_id, my_vote),
     )
     db.commit()
 

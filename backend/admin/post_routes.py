@@ -36,7 +36,7 @@ from backend.core.dependencies import get_admin
 from backend.core.errors import found_or_404, not_found
 from backend.core.files import remove_files
 from backend.database import get_db, utc_now
-from backend.notifications.service import NotificationType, notify_removal
+from backend.notifications.service import RemovalNotice, notify_removal
 
 router = APIRouter()
 
@@ -201,15 +201,7 @@ def remove_post(post_id: int, data: ReasonRequest, db: Session = Depends(get_db)
         synchronize_session=False
     )
 
-    notify_removal(
-        db,
-        recipient_id=author.id,
-        admin_account_id=get_admin_account(db).id,
-        type=NotificationType.post_removed,
-        ref=f"P{post.id}",
-        reason=data.reason,
-        content=post.content,
-    )
+    notify_removal(db, RemovalNotice.of_post(post, data.reason), get_admin_account(db).id)
     # its replies, votes, notifications and pictures go with it (the ORM cascade); the picture files after the commit
     image_paths = [image.file_path for image in post.images]
     db.delete(post)
@@ -243,16 +235,7 @@ def remove_reply_as_admin(reply_id: int, data: ReasonRequest, db: Session = Depe
     )
     db.query(Report).filter(Report.reply_id == reply.id).delete(synchronize_session=False)
 
-    notify_removal(
-        db,
-        recipient_id=author.id,
-        admin_account_id=get_admin_account(db).id,
-        type=NotificationType.reply_removed,
-        ref=f"R{reply.id}",
-        reason=data.reason,
-        content=reply.content,
-        post_id=reply.post_id,
-    )
+    notify_removal(db, RemovalNotice.of_reply(reply, data.reason), get_admin_account(db).id)
     remove_reply(db, reply, by_admin=True)
     db.commit()
 
