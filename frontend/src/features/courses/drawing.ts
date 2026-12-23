@@ -17,6 +17,11 @@ export const BACKGROUNDS: Background[] = ['blank', 'lined', 'grid']
 export const INK_COLORS = ['#1f2937', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#eab308'] as const
 // pen widths in page units; the highlighter is wider
 export const SIZES = [3, 6, 12] as const
+
+// what the next stroke is drawn with; the eraser removes whole strokes instead
+export type Pen = { tool: StrokeTool | 'eraser'; color: string; size: number }
+
+export const DEFAULT_PEN: Pen = { tool: 'pen', color: INK_COLORS[0], size: SIZES[1] }
 const HIGHLIGHTER_SCALE = 4
 // the backend's caps (MAX_DRAWING_BYTES, MAX_DRAWING_PAGES)
 export const MAX_DRAWING_BYTES = 5_000_000

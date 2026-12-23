@@ -1,5 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ApiError } from '../../api/client'
@@ -7,15 +6,14 @@ import { createNote, deleteNote, NOTE_TITLE_MAX, updateNote } from '../../api/co
 import type { CourseNote } from '../../api/courses'
 import { DeleteButton } from '../../components/DeleteButton'
 import { primaryButtonInline, smallPrimaryButton, smallSecondaryButton } from '../../components/styles'
-import { DrawingCanvas } from './DrawingCanvas'
-import type { CanvasTool } from './DrawingCanvas'
-import { BACKGROUNDS, emptyDrawing, INK_COLORS, MAX_DRAWING_BYTES, MAX_DRAWING_PAGES, parseDrawing, serializeDrawing, SIZES } from './drawing'
-import type { Background, Stroke } from './drawing'
+import { DEFAULT_PEN, emptyDrawing, MAX_DRAWING_BYTES, MAX_DRAWING_PAGES, parseDrawing, serializeDrawing } from './drawing'
+import type { Background, Drawing, Pen, Stroke } from './drawing'
+import { useAppHeaderHeight, useEditorShortcuts, useWarnBeforeUnload } from './drawingEditorHooks'
+import { pageHistory, startHistory } from './drawingHistory'
+import { DrawingPage } from './DrawingPage'
+import { DrawingToolbar } from './DrawingToolbar'
 import { NoteDownloadButton } from './NoteDownloadButton'
 import { downloadDrawingPdf } from './noteExport'
-
-// undo steps kept; older ones are dropped
-const HISTORY_LIMIT = 200
 
 type DrawingNoteEditorProps = {
   courseId: number
@@ -37,49 +35,29 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
   const [title, setTitle] = useState(note?.title ?? '')
   const [background, setBackground] = useState<Background>(initial.background)
   // each page's strokes; a page that didn't change keeps the same array, so its canvas doesn't repaint
-  const [pages, setPages] = useState<Stroke[][]>(() => initial.pages.map((page) => page.strokes))
-  // earlier and undone versions of all the pages, for undo/redo (adding or deleting a page is undoable too)
-  const [past, setPast] = useState<Stroke[][][]>([])
-  const [future, setFuture] = useState<Stroke[][][]>([])
-  const [tool, setTool] = useState<CanvasTool>('pen')
-  const [color, setColor] = useState<string>(INK_COLORS[0])
-  const [size, setSize] = useState<number>(SIZES[1])
+  const [history, dispatch] = useReducer(pageHistory, initial.pages.map((page) => page.strokes), startHistory)
+  const { pages } = history
+  const [pen, setPen] = useState<Pen>(DEFAULT_PEN)
   const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
   const [justSaved, setJustSaved] = useState(false)
   // where to go once the unsaved-changes question is answered: the notes list or read mode
   const [leaveTo, setLeaveTo] = useState<(() => void) | null>(null)
-  // state for rendering; the ref for the save, which can finish after a re-render
-  const [noteId, setNoteId] = useState<number | null>(note?.id ?? null)
-  const noteIdRef = useRef(noteId)
-  const [headerHeight, setHeaderHeight] = useState(0)
-  const backgroundId = useId()
+  const headerHeight = useAppHeaderHeight()
   const pageRefs = useRef<(HTMLElement | null)[]>([])
   // a page just added, scrolled to once it's rendered
   const scrollToPageRef = useRef<number | null>(null)
+  const saver = useDrawingSaver(courseId, note?.id ?? null)
 
-  // the toolbar sticks just under the app's own sticky header while the page scrolls
-  useLayoutEffect(() => {
-    const header = document.querySelector<HTMLElement>('[data-app-header]')
-    if (!header) return
-    const observer = new ResizeObserver(() => setHeaderHeight(header.offsetHeight))
-    observer.observe(header)
-    return () => observer.disconnect()
-  }, [])
-
-  // sets the pages, keeping the old ones for undo
-  function changePages(next: Stroke[][]) {
-    setPast((p) => [...p.slice(-(HISTORY_LIMIT - 1)), pages])
-    setFuture([])
-    setPages(next)
+  // records an edit that isn't saved yet
+  function markChanged() {
     setDirty(true)
     setJustSaved(false)
   }
 
-  // sets one page's strokes
-  function changePage(index: number, strokes: Stroke[]) {
-    changePages(pages.map((page, i) => (i === index ? strokes : page)))
+  // sets the pages, keeping the old ones for undo
+  function changePages(next: Stroke[][]) {
+    dispatch({ type: 'change', pages: next })
+    markChanged()
   }
 
   // adds an empty page at the end and scrolls to it
@@ -87,12 +65,6 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
     if (pages.length >= MAX_DRAWING_PAGES) return
     changePages([...pages, []])
     scrollToPageRef.current = pages.length
-  }
-
-  // removes a page; the last one left can only be cleared
-  function deletePage(index: number) {
-    if (pages.length <= 1) return
-    changePages(pages.filter((_, i) => i !== index))
   }
 
   // scrolls to a newly added page once it's on the page
@@ -103,66 +75,33 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
     pageRefs.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [pages])
 
-  // undoes the last change
-  function undo() {
-    if (past.length === 0) return
-    setFuture((f) => [pages, ...f])
-    setPages(past[past.length - 1])
-    setPast((p) => p.slice(0, -1))
+  // steps back or forward through the history
+  function step(type: 'undo' | 'redo') {
+    if ((type === 'undo' ? history.past : history.future).length === 0) return
+    dispatch({ type })
     setDirty(true)
   }
 
-  // redoes the last undone change
-  function redo() {
-    if (future.length === 0) return
-    setPast((p) => [...p, pages])
-    setPages(future[0])
-    setFuture((f) => f.slice(1))
-    setDirty(true)
+  // the drawing as it is on screen, unsaved changes included
+  function currentDrawing(): Drawing {
+    return { ...emptyDrawing(background), pages: pages.map((strokes) => ({ strokes })) }
   }
 
   // saves the drawing; true when it worked
   async function save(): Promise<boolean> {
-    const content = serializeDrawing({ ...emptyDrawing(background), pages: pages.map((strokes) => ({ strokes })) })
-    if (new Blob([content]).size > MAX_DRAWING_BYTES) {
-      setError(t('courses.drawing.tooLarge'))
-      return false
-    }
-    setSaving(true)
-    setError('')
-    try {
-      const cleanTitle = title.trim() || null
-      const saved =
-        noteIdRef.current === null
-          ? await createNote(courseId, { title: cleanTitle, content, kind: 'drawing' })
-          : await updateNote(courseId, noteIdRef.current, { title: cleanTitle, content })
-      noteIdRef.current = saved.id
-      setNoteId(saved.id)
-      onSaved(saved)
-      setDirty(false)
-      setJustSaved(true)
-      return true
-    } catch (err) {
-      setError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('courses.drawing.saveFailed'))
-      return false
-    } finally {
-      setSaving(false)
-    }
+    const saved = await saver.save(currentDrawing(), title)
+    if (!saved) return false
+    onSaved(saved)
+    setDirty(false)
+    setJustSaved(true)
+    return true
   }
 
-  // deletes the note
+  // deletes the note, or just closes a drawing that was never saved
   async function remove() {
-    const id = noteIdRef.current
-    if (id === null) {
-      onClose()
-      return
-    }
-    try {
-      await deleteNote(courseId, id)
-    } catch (err) {
-      if (!(err instanceof ApiError && err.status === 404)) throw err
-    }
-    onDeleted(id)
+    const id = await saver.remove()
+    if (id === null) onClose()
+    else onDeleted(id)
   }
 
   // goes on, asking first if there are unsaved changes
@@ -171,62 +110,19 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
     else next()
   }
 
-  // closes, asking first if there are unsaved changes
-  function requestClose() {
-    leave(onClose)
-  }
-
-  // switches to read mode, asking first if there are unsaved changes
-  function goRead() {
-    leave(onRead)
-  }
-
-  // keyboard shortcuts, read through a ref so the listener is added once
-  const actions = useRef({ undo, redo, save })
-  useLayoutEffect(() => {
-    actions.current = { undo, redo, save }
-  })
-  useEffect(() => {
-    // Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes, Ctrl+S saves
-    function onKey(e: KeyboardEvent) {
-      if (!(e.ctrlKey || e.metaKey)) return
-      // typing in the title keeps the browser's own text undo
-      const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
-      const key = e.key.toLowerCase()
-      if (key === 's') {
-        e.preventDefault()
-        void actions.current.save()
-      } else if (!inField && key === 'z') {
-        e.preventDefault()
-        if (e.shiftKey) actions.current.redo()
-        else actions.current.undo()
-      } else if (!inField && key === 'y') {
-        e.preventDefault()
-        actions.current.redo()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  // closing or reloading the tab with unsaved strokes asks first
-  useEffect(() => {
-    if (!dirty) return
-    // warns before leaving the page with unsaved changes
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  useEditorShortcuts({ undo: () => step('undo'), redo: () => step('redo'), save })
+  useWarnBeforeUnload(dirty)
 
   const cleanTitle = title.trim()
-  const isNewAndEmpty = noteId === null && pages.length === 1 && pages[0].length === 0 && !cleanTitle
+  const isNewAndEmpty = saver.noteId === null && pages.length === 1 && pages[0].length === 0 && !cleanTitle
+  const status = saver.error || (dirty ? t('courses.drawing.unsaved') : justSaved ? t('courses.notes.saved') : '')
 
   return (
     <div className="rounded-2xl border border-line bg-card shadow-soft">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2">
         <button
           type="button"
-          onClick={requestClose}
+          onClick={() => leave(onClose)}
           className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-muted hover:bg-surface hover:text-fg"
         >
           <svg viewBox="0 0 24 24" className="size-4 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -234,14 +130,14 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
           </svg>
           {t('courses.notes.allNotes')}
         </button>
-        <p className={`text-sm ${error ? 'text-danger' : 'text-muted'}`} role={error ? 'alert' : undefined}>
-          {error || (dirty ? t('courses.drawing.unsaved') : justSaved ? t('courses.notes.saved') : '')}
+        <p className={`text-sm ${saver.error ? 'text-danger' : 'text-muted'}`} role={saver.error ? 'alert' : undefined}>
+          {status}
         </p>
         <div className="ms-auto flex flex-wrap items-center gap-1">
-          {noteId !== null && (
+          {saver.noteId !== null && (
             <button
               type="button"
-              onClick={goRead}
+              onClick={() => leave(onRead)}
               className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted hover:bg-surface hover:text-fg"
             >
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -251,38 +147,22 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
             </button>
           )}
           {!isNewAndEmpty && (
-            // the pages as they are on screen, unsaved changes included
-            <NoteDownloadButton
-              drawing
-              onDownload={() =>
-                downloadDrawingPdf(
-                  { ...emptyDrawing(background), pages: pages.map((strokes) => ({ strokes })) },
-                  cleanTitle,
-                  t('courses.notes.untitledDrawing'),
-                )
-              }
-            />
+            <NoteDownloadButton drawing onDownload={() => downloadDrawingPdf(currentDrawing(), cleanTitle, t('courses.notes.untitledDrawing'))} />
           )}
           {!isNewAndEmpty && <DeleteButton question={t('courses.notes.confirmDelete')} onConfirm={remove} />}
-          <button type="button" onClick={() => void save()} disabled={saving || !dirty} className={smallPrimaryButton}>
-            {saving ? t('courses.notes.saving') : t('courses.form.save')}
+          <button type="button" onClick={() => void save()} disabled={saver.saving || !dirty} className={smallPrimaryButton}>
+            {saver.saving ? t('courses.notes.saving') : t('courses.form.save')}
           </button>
         </div>
       </div>
 
       {leaveTo && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3 text-sm">
-          <span className="me-auto">{t('courses.drawing.leavePrompt')}</span>
-          <button type="button" onClick={async () => (await save()) && leaveTo()} disabled={saving} className={smallPrimaryButton}>
-            {t('courses.drawing.saveAndLeave')}
-          </button>
-          <button type="button" onClick={leaveTo} className="h-9 rounded-lg px-3 text-sm text-danger hover:bg-bg">
-            {t('courses.drawing.discard')}
-          </button>
-          <button type="button" onClick={() => setLeaveTo(null)} className={smallSecondaryButton}>
-            {t('courses.notes.keepEditing')}
-          </button>
-        </div>
+        <LeavePrompt
+          saving={saver.saving}
+          onSaveAndLeave={async () => (await save()) && leaveTo()}
+          onDiscard={leaveTo}
+          onKeepEditing={() => setLeaveTo(null)}
+        />
       )}
 
       <div className="space-y-3 p-3 sm:p-5">
@@ -294,92 +174,27 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
           placeholder={t('courses.notes.titlePlaceholder')}
           onChange={(e) => {
             setTitle(e.target.value)
-            setDirty(true)
-            setJustSaved(false)
+            markChanged()
           }}
           className="w-full bg-transparent px-1 font-serif text-2xl font-semibold placeholder:text-muted/60 focus:outline-none!"
         />
 
-        <div
-          role="toolbar"
-          aria-label={t('courses.drawing.tools')}
-          style={{ top: headerHeight }}
-          className="sticky z-10 -mx-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line bg-card/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5"
-        >
-          <ToolGroup label={t('courses.drawing.tool')}>
-            {(['pen', 'highlighter', 'eraser'] as const).map((name) => (
-              <ToolButton key={name} pressed={tool === name} label={t(`courses.drawing.${name}`)} onClick={() => setTool(name)}>
-                <ToolIcon tool={name} />
-              </ToolButton>
-            ))}
-          </ToolGroup>
-
-          <ToolGroup label={t('courses.drawing.color')}>
-            {INK_COLORS.map((ink, i) => (
-              <button
-                key={ink}
-                type="button"
-                aria-pressed={color === ink}
-                aria-label={t(`courses.drawing.colors.${i}`)}
-                title={t(`courses.drawing.colors.${i}`)}
-                disabled={tool === 'eraser'}
-                onClick={() => setColor(ink)}
-                className={`grid size-8 place-items-center rounded-full disabled:opacity-40 ${color === ink ? 'ring-2 ring-fg ring-offset-2 ring-offset-card' : ''}`}
-              >
-                <span className="size-5 rounded-full" style={{ background: ink }} />
-              </button>
-            ))}
-          </ToolGroup>
-
-          <ToolGroup label={t('courses.drawing.size')}>
-            {SIZES.map((width, i) => (
-              <ToolButton
-                key={width}
-                pressed={size === width}
-                label={t(`courses.drawing.sizes.${i}`)}
-                disabled={tool === 'eraser'}
-                onClick={() => setSize(width)}
-              >
-                <span className="rounded-full bg-current" style={{ width: 4 + i * 5, height: 4 + i * 5 }} />
-              </ToolButton>
-            ))}
-          </ToolGroup>
-
-          <ToolGroup label={t('courses.drawing.history')}>
-            <ToolButton label={t('courses.drawing.undo')} onClick={undo} disabled={past.length === 0}>
-              <svg viewBox="0 0 24 24" className="size-5 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-              </svg>
-            </ToolButton>
-            <ToolButton label={t('courses.drawing.redo')} onClick={redo} disabled={future.length === 0}>
-              <svg viewBox="0 0 24 24" className="size-5 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
-              </svg>
-            </ToolButton>
-          </ToolGroup>
-
-          <div className="flex items-center gap-2 text-sm">
-            <label htmlFor={backgroundId} className="text-muted">
-              {t('courses.drawing.background')}
-            </label>
-            <select
-              id={backgroundId}
-              value={background}
-              onChange={(e) => {
-                setBackground(e.target.value as Background)
-                setDirty(true)
-                setJustSaved(false)
-              }}
-              className="h-9 rounded-lg border border-line bg-card px-2"
-            >
-              {BACKGROUNDS.map((name) => (
-                <option key={name} value={name}>
-                  {t(`courses.drawing.backgrounds.${name}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <DrawingToolbar
+          pen={pen}
+          onPenChange={setPen}
+          background={background}
+          onBackgroundChange={(next) => {
+            setBackground(next)
+            markChanged()
+          }}
+          history={{
+            canUndo: history.past.length > 0,
+            canRedo: history.future.length > 0,
+            undo: () => step('undo'),
+            redo: () => step('redo'),
+          }}
+          top={headerHeight}
+        />
 
         <p className="px-1 text-xs text-muted">
           {t('courses.drawing.a11yNote')}
@@ -393,56 +208,25 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
           )}
         </p>
 
-        {pages.map((strokes, index) => {
-          const place = { page: index + 1, count: pages.length }
-          return (
-            // keyed by position: undo restores pages by position, and a canvas only shows the strokes it's given
-            <section
-              key={index}
-              ref={(el) => {
-                pageRefs.current[index] = el
-              }}
-              aria-label={t('courses.drawing.pageOf', place)}
-              style={{ scrollMarginTop: headerHeight + 64 }}
-              className="space-y-2"
-            >
-              <div className="flex min-h-8 flex-wrap items-center gap-x-2 px-1">
-                {pages.length > 1 && <span className="text-sm text-muted">{t('courses.drawing.pageOf', place)}</span>}
-                <div className="ms-auto flex items-center gap-1">
-                  <ConfirmButton
-                    label={t('courses.drawing.clear')}
-                    question={t('courses.drawing.clearQuestion')}
-                    disabled={strokes.length === 0}
-                    onConfirm={() => changePage(index, [])}
-                  />
-                  {pages.length > 1 && (
-                    <ConfirmButton
-                      label={t('courses.drawing.deletePage')}
-                      question={t('courses.drawing.deletePageQuestion')}
-                      // an empty page goes without asking
-                      skipQuestion={strokes.length === 0}
-                      onConfirm={() => deletePage(index)}
-                    />
-                  )}
-                </div>
-              </div>
-              <DrawingCanvas
-                background={background}
-                strokes={strokes}
-                tool={tool}
-                color={color}
-                size={size}
-                label={
-                  cleanTitle
-                    ? t('courses.drawing.canvasLabelNamed', { ...place, title: cleanTitle })
-                    : t('courses.drawing.canvasLabel', place)
-                }
-                onStroke={(stroke) => changePage(index, [...strokes, stroke])}
-                onErase={(erased) => changePage(index, strokes.filter((s) => !erased.includes(s)))}
-              />
-            </section>
-          )
-        })}
+        {pages.map((strokes, index) => (
+          // keyed by position: undo restores pages by position, and a canvas only shows the strokes it's given
+          <DrawingPage
+            key={index}
+            index={index}
+            pageCount={pages.length}
+            strokes={strokes}
+            background={background}
+            pen={pen}
+            title={cleanTitle}
+            scrollMargin={headerHeight + 64}
+            sectionRef={(el) => {
+              pageRefs.current[index] = el
+            }}
+            onChange={(next) => changePages(pages.map((page, i) => (i === index ? next : page)))}
+            // the last page left can only be cleared
+            onDelete={() => pages.length > 1 && changePages(pages.filter((_, i) => i !== index))}
+          />
+        ))}
 
         <div className="flex flex-col items-center gap-1 py-2">
           <button type="button" onClick={addPage} disabled={pages.length >= MAX_DRAWING_PAGES} className={smallSecondaryButton}>
@@ -460,8 +244,8 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
 
         {dirty && (
           <div className="flex justify-end">
-            <button type="button" onClick={() => void save()} disabled={saving} className={primaryButtonInline}>
-              {saving ? t('courses.notes.saving') : t('courses.drawing.saveDrawing')}
+            <button type="button" onClick={() => void save()} disabled={saver.saving} className={primaryButtonInline}>
+              {saver.saving ? t('courses.notes.saving') : t('courses.drawing.saveDrawing')}
             </button>
           </div>
         )}
@@ -470,101 +254,81 @@ export function DrawingNoteEditor({ courseId, note, onSaved, onDeleted, onClose,
   )
 }
 
-// a labeled group of toolbar buttons
-function ToolGroup({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="flex items-center gap-1">
-      {children}
-    </div>
-  )
+// Saving and deleting the note. A new drawing gets its id from the first save; the id is kept in a ref too,
+// since a save can finish after a re-render.
+function useDrawingSaver(courseId: number, firstNoteId: number | null) {
+  const { t } = useTranslation()
+  const [noteId, setNoteId] = useState<number | null>(firstNoteId)
+  const noteIdRef = useRef(noteId)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  // saves the drawing; the saved note, or null with the error shown
+  async function save(drawing: Drawing, title: string): Promise<CourseNote | null> {
+    const content = serializeDrawing(drawing)
+    if (new Blob([content]).size > MAX_DRAWING_BYTES) {
+      setError(t('courses.drawing.tooLarge'))
+      return null
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const cleanTitle = title.trim() || null
+      const saved =
+        noteIdRef.current === null
+          ? await createNote(courseId, { title: cleanTitle, content, kind: 'drawing' })
+          : await updateNote(courseId, noteIdRef.current, { title: cleanTitle, content })
+      noteIdRef.current = saved.id
+      setNoteId(saved.id)
+      return saved
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 0 ? t('errors.network') : t('courses.drawing.saveFailed'))
+      return null
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // deletes the note; returns its id, or null when it was never saved
+  async function remove(): Promise<number | null> {
+    const id = noteIdRef.current
+    if (id === null) return null
+    try {
+      await deleteNote(courseId, id)
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) throw err
+    }
+    return id
+  }
+
+  return { noteId, saving, error, save, remove }
 }
 
-// one toolbar button
-function ToolButton({
-  pressed,
-  label,
-  disabled,
-  onClick,
-  children,
+// asks what to do with unsaved changes before leaving the editor
+function LeavePrompt({
+  saving,
+  onSaveAndLeave,
+  onDiscard,
+  onKeepEditing,
 }: {
-  pressed?: boolean
-  label: string
-  disabled?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={`grid size-9 place-items-center rounded-lg disabled:opacity-40 ${pressed ? 'bg-accent text-accent-fg' : 'text-fg hover:bg-surface'}`}
-    >
-      {children}
-    </button>
-  )
-}
-
-// a tool's icon
-function ToolIcon({ tool }: { tool: CanvasTool }) {
-  return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {tool === 'pen' && <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />}
-      {tool === 'highlighter' && <path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />}
-      {tool === 'eraser' && <path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 19M22 21H7M5 11l9 9" />}
-    </svg>
-  )
-}
-
-// a page action (clear, delete) that asks once before running; still undoable afterwards.
-// skipQuestion runs it straight away, for when there's nothing to lose
-function ConfirmButton({
-  label,
-  question,
-  disabled,
-  skipQuestion,
-  onConfirm,
-}: {
-  label: string
-  question: string
-  disabled?: boolean
-  skipQuestion?: boolean
-  onConfirm: () => void
+  saving: boolean
+  onSaveAndLeave: () => void
+  onDiscard: () => void
+  onKeepEditing: () => void
 }) {
   const { t } = useTranslation()
-  const [confirming, setConfirming] = useState(false)
-
-  if (confirming) {
-    return (
-      <div className="flex items-center gap-1 text-sm">
-        <span className="text-muted">{question}</span>
-        <button
-          type="button"
-          onClick={() => {
-            onConfirm()
-            setConfirming(false)
-          }}
-          className="rounded-md px-2 py-1 font-medium text-danger hover:bg-surface"
-        >
-          {t('feed.yes')}
-        </button>
-        <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2 py-1 text-muted hover:bg-surface">
-          {t('feed.cancel')}
-        </button>
-      </div>
-    )
-  }
   return (
-    <button
-      type="button"
-      onClick={() => (skipQuestion ? onConfirm() : setConfirming(true))}
-      disabled={disabled}
-      className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface hover:text-danger disabled:opacity-40"
-    >
-      {label}
-    </button>
+    <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3 text-sm">
+      <span className="me-auto">{t('courses.drawing.leavePrompt')}</span>
+      <button type="button" onClick={onSaveAndLeave} disabled={saving} className={smallPrimaryButton}>
+        {t('courses.drawing.saveAndLeave')}
+      </button>
+      <button type="button" onClick={onDiscard} className="h-9 rounded-lg px-3 text-sm text-danger hover:bg-bg">
+        {t('courses.drawing.discard')}
+      </button>
+      <button type="button" onClick={onKeepEditing} className={smallSecondaryButton}>
+        {t('courses.notes.keepEditing')}
+      </button>
+    </div>
   )
 }
