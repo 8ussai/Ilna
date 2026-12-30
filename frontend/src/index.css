@@ -50,27 +50,17 @@
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 14px 30px -10px rgb(0 0 0 / 0.6);
 }
 
-/* An ink band (the top bar): its children use the ink colors in both themes, so a
-   bg-surface or text-muted inside it just works. */
-.ink {
-  color-scheme: dark;
-  --bg: #1e1e1c;
-  --surface: #2e2d29;
-  --card: #2e2d29;
-  --fg: #ede6d8;
-  --muted: #aea590;
-  --line: #3b3934;
-  --primary: #d8cbb3;
-  --primary-fg: #1e1e1c;
+/* The top bar: light over the paper page, so the logo's ink letters read on it. */
+.top-bar {
+  --bg: var(--card);
   background-color: var(--bg);
-  color: var(--fg);
 }
 
-/* in dark mode the band sits a step darker than the ink page under it */
-:root[data-theme="dark"] .ink {
+/* in dark mode it sits a step darker than the ink page under it */
+:root[data-theme="dark"] .top-bar {
   --bg: #151514;
-  --surface: #262522;
   --card: #262522;
+  --muted: #aea590;
 }
 
 @theme inline {
@@ -121,8 +111,8 @@ html {
   outline-offset: 2px;
 }
 
-/* on the ink band the theme color can be too dark to see, so focus uses sand there */
-.ink :focus-visible {
+/* on the dark top bar the theme color can be too dark to see, so focus uses sand there */
+:root[data-theme="dark"] .top-bar :focus-visible {
   outline-color: var(--sand);
 }
 

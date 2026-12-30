@@ -76,7 +76,7 @@ export function MaintenanceScreen({ message, endsAt, serverNow, onReached }: Mai
 export function MaintenancePage(props: MaintenanceScreenProps) {
   return (
     <div className="landing-glow flex min-h-screen flex-col">
-      <div className="ink border-b border-line">
+      <div className="top-bar border-b border-line">
         <Header />
       </div>
       <main className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-5 py-10 sm:px-8">

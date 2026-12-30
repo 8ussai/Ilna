@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { LogoMark } from './Logo'
+import { Logo } from './Logo'
 import { applyLang } from '../i18n'
 import type { Lang } from '../i18n'
 
@@ -11,6 +11,8 @@ type Theme = 'light' | 'dark'
 // switches light/dark mode and remembers it
 function applyTheme(theme: Theme) {
   document.documentElement.setAttribute('data-theme', theme)
+  // the phone browser bar matches the top bar (public/theme-init.js sets it on load)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#151514' : '#fffdf9')
   try {
     localStorage.setItem('ilna-theme', theme)
   } catch {
@@ -26,7 +28,7 @@ type HeaderProps = {
   onLogoClick?: (e: MouseEvent<HTMLAnchorElement>) => void
 }
 
-// the top bar: logo, language and theme switches, and extra controls. Callers put it on the ink band (.ink).
+// the top bar: logo, language and theme switches, and extra controls. Callers put it on the .top-bar band.
 export function Header({ children, onLogoClick }: HeaderProps) {
   const { t, i18n } = useTranslation()
   const [theme, setTheme] = useState<Theme>(
@@ -51,9 +53,8 @@ export function Header({ children, onLogoClick }: HeaderProps) {
 
   return (
     <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-      <a href="/" onClick={onLogoClick} className="flex items-center gap-2.5">
-        <LogoMark className="size-9" />
-        <span className="font-serif text-2xl font-semibold tracking-wide text-sand">{t('header.brand')}</span>
+      <a href="/" onClick={onLogoClick} className="shrink-0">
+        <Logo lang={lang} theme={theme} alt={t('header.brand')} className="h-10 w-auto sm:h-12" />
       </a>
 
       <div className="flex items-center gap-2">

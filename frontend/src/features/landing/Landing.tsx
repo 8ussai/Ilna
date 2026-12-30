@@ -17,7 +17,7 @@ export function Landing({ notice, onAuthenticated }: LandingProps) {
 
   return (
     <div className="landing-glow flex min-h-screen flex-col">
-      <div className="ink border-b border-line">
+      <div className="top-bar border-b border-line">
         <Header />
       </div>
       <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-10 px-5 py-8 sm:px-8 lg:grid-cols-2 lg:gap-16">

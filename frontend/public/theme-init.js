@@ -24,6 +24,9 @@
   }
   var root = document.documentElement;
   root.setAttribute('data-theme', theme);
+  // the phone browser bar matches the top bar
+  var bar = document.querySelector('meta[name="theme-color"]');
+  if (bar) bar.setAttribute('content', theme === 'dark' ? '#151514' : '#fffdf9');
   root.setAttribute('lang', lang);
   root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
 })();

@@ -1,11 +1,17 @@
-// The ILNA mark: a sand tile with an ink "i" whose dot is the brand blue.
-// The colors are fixed (not theme tokens) so the mark looks the same everywhere; public/favicon.svg matches it.
-export function LogoMark({ className = 'size-9' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#d8cbb3" />
-      <rect x="13" y="13" width="6" height="12.5" rx="3" fill="#1e1e1c" />
-      <circle cx="16" cy="8.25" r="3.25" fill="#2f6bff" />
-    </svg>
-  )
+import arDark from '../assets/logo-ar-dark.png'
+import arLight from '../assets/logo-ar-light.png'
+import enDark from '../assets/logo-en-dark.png'
+import enLight from '../assets/logo-en-light.png'
+import type { Lang } from '../i18n'
+
+const LOGOS = {
+  ar: { light: arLight, dark: arDark },
+  en: { light: enLight, dark: enDark },
+}
+
+type LogoProps = { lang: Lang; theme: 'light' | 'dark'; alt: string; className?: string }
+
+// the ILNA logo in the site's language, with ink letters on light pages and sand ones on dark pages
+export function Logo({ lang, theme, alt, className }: LogoProps) {
+  return <img src={LOGOS[lang][theme]} alt={alt} className={className} />
 }

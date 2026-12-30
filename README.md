@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="frontend/public/favicon.svg" alt="Ilna logo" width="96" height="96">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/src/assets/logo-en-dark.png">
+    <img src="frontend/src/assets/logo-en-light.png" alt="Ilna logo" width="320">
+  </picture>
 </p>
 
 <h1 align="center">Ilna</h1>

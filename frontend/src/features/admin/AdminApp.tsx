@@ -107,7 +107,7 @@ export function AdminApp() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="ink border-b border-line">
+      <div className="top-bar border-b border-line">
         <Header>
           {token && (
             <button type="button" onClick={() => updateToken(null)} className={`${secondaryButtonInline} h-9 px-3 text-sm`}>

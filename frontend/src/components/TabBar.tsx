@@ -24,7 +24,7 @@ export function TabBar({ active, onSelect }: { active: Tab | null; onSelect: (ta
                   onSelect(tab)
                 }}
                 className={`block whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
-                  current ? 'border-sand text-fg' : 'border-transparent text-muted hover:border-line hover:text-fg'
+                  current ? 'border-primary text-fg' : 'border-transparent text-muted hover:border-line hover:text-fg'
                 }`}
               >
                 {t(`tabs.${tab}`)}
