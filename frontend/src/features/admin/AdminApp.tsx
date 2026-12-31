@@ -162,7 +162,7 @@ export function AdminApp() {
                 >
                   {t(`admin.${id}.title`)}
                   {(waiting[id] ?? 0) > 0 && (
-                    <span className="ms-2 rounded-full bg-danger px-1.5 py-0.5 text-xs font-semibold text-accent-fg">
+                    <span className="ms-2 rounded-full bg-danger px-1.5 py-0.5 text-xs font-semibold text-status-fg">
                       <span className="sr-only">{t(`admin.${id}.openCount`, { count: waiting[id] })}</span>
                       <span aria-hidden="true">{waiting[id]}</span>
                     </span>

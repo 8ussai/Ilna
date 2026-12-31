@@ -14,7 +14,7 @@ export type Drawing = { version: 2; width: number; height: number; background: B
 
 export const BACKGROUNDS: Background[] = ['blank', 'lined', 'grid']
 // dark enough to read on the white page in both themes; yellow is mainly for the highlighter
-export const INK_COLORS = ['#1f2937', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#eab308'] as const
+export const INK_COLORS = ['#1f2937', '#2f6bff', '#dc2626', '#16a34a', '#9333ea', '#eab308'] as const
 // pen widths in page units; the highlighter is wider
 export const SIZES = [3, 6, 12] as const
 
@@ -132,7 +132,8 @@ function drawBackground(ctx: CanvasRenderingContext2D, background: Background) {
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT)
   if (background !== 'blank') {
-    ctx.strokeStyle = background === 'lined' ? '#c7d7ee' : '#e2e8f0'
+    // the brand blue, see-through so the lines stay behind the writing
+    ctx.strokeStyle = background === 'lined' ? '#2f6bff40' : '#2f6bff26'
     ctx.lineWidth = 2
     ctx.beginPath()
     const startY = background === 'lined' ? MARGIN_TOP : LINE_GAP

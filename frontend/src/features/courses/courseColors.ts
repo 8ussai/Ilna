@@ -1,8 +1,8 @@
 import type { CourseColor } from '../../api/courses'
 
-// full class names so Tailwind finds them; the 500 shades read well on both the light and dark backgrounds
+// full class names so Tailwind finds them; blue is the brand's, the other shades read well on both the light and dark backgrounds
 export const COURSE_COLOR_CLASS: Record<CourseColor, string> = {
-  blue: 'bg-blue-500',
+  blue: 'bg-brand-blue',
   green: 'bg-green-600',
   purple: 'bg-purple-500',
   orange: 'bg-orange-500',

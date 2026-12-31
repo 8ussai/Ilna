@@ -3,7 +3,7 @@
 /*
   Brand: ink #1e1e1c and sand #d8cbb3 are the primary colors, blue #2f6bff the secondary.
   Light pages are warm paper with ink text; dark pages are ink with sand-white text.
-  Every text color reads at 4.5:1 or better on bg, surface and card.
+  Every text color reads at 4.5:1 or better on bg, surface and card, except the blue: it is the exact logo blue (3:1 or better).
 */
 :root {
   color-scheme: light;
@@ -18,11 +18,13 @@
   --muted: #5f5a50;
   --line: #dcd2c0;
   /* the theme color (blue by default; Settings > Appearance can change it, see src/lib/accent.ts) */
-  --accent: #2259e6;
+  --accent: var(--brand-blue);
   --accent-fg: #ffffff;
   /* strong, non-theme emphasis: ink on paper here, sand on ink in dark mode */
   --primary: #1e1e1c;
   --primary-fg: #f5f1e9;
+  /* text on danger and success fills */
+  --status-fg: #ffffff;
   --danger: #b3261e;
   --success: #276b2b;
   /* premium names; 4.5:1 or better on bg, surface and card */
@@ -39,10 +41,11 @@
   --fg: #ede6d8;
   --muted: #aaa190;
   --line: #3b3934;
-  --accent: #6e98ff;
-  --accent-fg: #1e1e1c;
+  --accent: var(--brand-blue);
+  --accent-fg: #ffffff;
   --primary: #d8cbb3;
   --primary-fg: #1e1e1c;
+  --status-fg: #1e1e1c;
   --danger: #f2998f;
   --success: #81c995;
   --gold: #e5b93b;
@@ -77,6 +80,7 @@
   --color-ink: var(--ink);
   --color-sand: var(--sand);
   --color-brand-blue: var(--brand-blue);
+  --color-status-fg: var(--status-fg);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-gold: var(--gold);

@@ -383,7 +383,7 @@ function Review({
 
 // the A, B, C, D badge of an option
 function Letter({ active, tone, children }: { active: boolean; tone?: 'success' | 'danger'; children: string }) {
-  const color = tone === 'success' ? 'bg-success text-accent-fg' : tone === 'danger' ? 'bg-danger text-accent-fg' : active ? 'bg-accent text-accent-fg' : 'bg-surface text-muted'
+  const color = tone === 'success' ? 'bg-success text-status-fg' : tone === 'danger' ? 'bg-danger text-status-fg' : active ? 'bg-accent text-accent-fg' : 'bg-surface text-muted'
   return (
     <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${color}`}>
       {children}

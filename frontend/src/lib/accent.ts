@@ -8,9 +8,9 @@ export const DEFAULT_ACCENT = 'blue'
 
 // light-mode colors carry white text, dark-mode ones near-black, each at 4.5:1 or better,
 // and each reads at 4.5:1 or better on every page background (index.css --bg/--surface/--card).
-// Blue, the default, is the brand's secondary color #2f6bff, darkened/lightened just enough to read as text.
+// Blue, the default, is the exception: exactly the brand's #2f6bff with white text in both themes, to match the logo.
 const ACCENT_PRESETS: Record<string, AccentColors> = {
-  blue: { light: { accent: '#2259e6', fg: '#ffffff' }, dark: { accent: '#6e98ff', fg: '#1e1e1c' } },
+  blue: { light: { accent: '#2f6bff', fg: '#ffffff' }, dark: { accent: '#2f6bff', fg: '#ffffff' } },
   orange: { light: { accent: '#a3472a', fg: '#ffffff' }, dark: { accent: '#d97757', fg: '#1e1e1c' } },
   green: { light: { accent: '#2a6b40', fg: '#ffffff' }, dark: { accent: '#6cbd86', fg: '#1e1e1c' } },
   purple: { light: { accent: '#7448b0', fg: '#ffffff' }, dark: { accent: '#b296e3', fg: '#1e1e1c' } },
