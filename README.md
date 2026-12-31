@@ -17,6 +17,32 @@ Questions or feedback: **support@ilna-academic.com**
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/landing.png" alt="The Ilna landing page with the login form" width="820">
+</p>
+
+| My Courses | Inside a course |
+| :---: | :---: |
+| <img src="docs/screenshots/courses.png" alt="The My Courses page with a card for each course"> | <img src="docs/screenshots/course.png" alt="A Data Structures course with its files"> |
+| **AI summary** | **AI quiz** |
+| <img src="docs/screenshots/summary.png" alt="An AI summary about binary search trees"> | <img src="docs/screenshots/quiz.png" alt="A multiple-choice AI quiz"> |
+| **Blogs** | **Dark mode** |
+| <img src="docs/screenshots/feed.png" alt="Student posts in the General blog"> | <img src="docs/screenshots/post-dark.png" alt="A post and its replies in dark mode"> |
+
+**On your phone, in Arabic or English**
+
+<p align="center">
+  <img src="docs/screenshots/phone-ar.png" alt="My Courses in Arabic on a phone" width="260">
+  <img src="docs/screenshots/phone-feed.png" alt="The General blog on a phone" width="260">
+  <img src="docs/screenshots/phone-summary.png" alt="An AI summary on a phone in dark mode" width="260">
+</p>
+
+<sub>The people, posts and courses shown are made up.</sub>
+
+---
+
 ## Getting started
 
 1. Open [ilna-academic.com](https://ilna-academic.com) and choose **Sign up**.
